@@ -10,33 +10,102 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BlackHolesRouteImport } from './routes/black-holes'
+import { Route as ExperimentsRouteImport } from './routes/experiments'
+import { Route as GravityLabRouteImport } from './routes/gravity-lab'
+import { Route as QuantumVacuumRouteImport } from './routes/quantum-vacuum'
+import { Route as RelativityRouteImport } from './routes/relativity'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlackHolesRoute = BlackHolesRouteImport.update({
+  id: '/black-holes',
+  path: '/black-holes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperimentsRoute = ExperimentsRouteImport.update({
+  id: '/experiments',
+  path: '/experiments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GravityLabRoute = GravityLabRouteImport.update({
+  id: '/gravity-lab',
+  path: '/gravity-lab',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuantumVacuumRoute = QuantumVacuumRouteImport.update({
+  id: '/quantum-vacuum',
+  path: '/quantum-vacuum',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RelativityRoute = RelativityRouteImport.update({
+  id: '/relativity',
+  path: '/relativity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/black-holes': typeof BlackHolesRoute
+  '/experiments': typeof ExperimentsRoute
+  '/gravity-lab': typeof GravityLabRoute
+  '/quantum-vacuum': typeof QuantumVacuumRoute
+  '/relativity': typeof RelativityRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/black-holes': typeof BlackHolesRoute
+  '/experiments': typeof ExperimentsRoute
+  '/gravity-lab': typeof GravityLabRoute
+  '/quantum-vacuum': typeof QuantumVacuumRoute
+  '/relativity': typeof RelativityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/black-holes': typeof BlackHolesRoute
+  '/experiments': typeof ExperimentsRoute
+  '/gravity-lab': typeof GravityLabRoute
+  '/quantum-vacuum': typeof QuantumVacuumRoute
+  '/relativity': typeof RelativityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/black-holes'
+    | '/experiments'
+    | '/gravity-lab'
+    | '/quantum-vacuum'
+    | '/relativity'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/black-holes'
+    | '/experiments'
+    | '/gravity-lab'
+    | '/quantum-vacuum'
+    | '/relativity'
+  id:
+    | '__root__'
+    | '/'
+    | '/black-holes'
+    | '/experiments'
+    | '/gravity-lab'
+    | '/quantum-vacuum'
+    | '/relativity'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BlackHolesRoute: typeof BlackHolesRoute
+  ExperimentsRoute: typeof ExperimentsRoute
+  GravityLabRoute: typeof GravityLabRoute
+  QuantumVacuumRoute: typeof QuantumVacuumRoute
+  RelativityRoute: typeof RelativityRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +117,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/black-holes': {
+      id: '/black-holes'
+      path: '/black-holes'
+      fullPath: '/black-holes'
+      preLoaderRoute: typeof BlackHolesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments': {
+      id: '/experiments'
+      path: '/experiments'
+      fullPath: '/experiments'
+      preLoaderRoute: typeof ExperimentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gravity-lab': {
+      id: '/gravity-lab'
+      path: '/gravity-lab'
+      fullPath: '/gravity-lab'
+      preLoaderRoute: typeof GravityLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quantum-vacuum': {
+      id: '/quantum-vacuum'
+      path: '/quantum-vacuum'
+      fullPath: '/quantum-vacuum'
+      preLoaderRoute: typeof QuantumVacuumRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relativity': {
+      id: '/relativity'
+      path: '/relativity'
+      fullPath: '/relativity'
+      preLoaderRoute: typeof RelativityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BlackHolesRoute: BlackHolesRoute,
+  ExperimentsRoute: ExperimentsRoute,
+  GravityLabRoute: GravityLabRoute,
+  QuantumVacuumRoute: QuantumVacuumRoute,
+  RelativityRoute: RelativityRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
