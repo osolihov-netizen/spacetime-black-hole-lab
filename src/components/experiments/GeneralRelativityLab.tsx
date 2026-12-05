@@ -3,7 +3,7 @@ import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { schwarzschildLightDeflection } from "@/lib/experiments";
-import { C, G, M_SUN, formatDuration, formatSci, schwarzschildRadius, staticTimeDilation } from "@/lib/physics";
+import { M_SUN, formatDuration, formatSci, schwarzschildRadius, staticTimeDilation } from "@/lib/physics";
 
 const DEFAULTS = { massSolar: 5, radiusRs: 3, impactRs: 8 };
 
