@@ -57,7 +57,7 @@ export function GeneralRelativityLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Искривление пространства и путь света" footer="Сетка и траектория — наглядная схема, а не численное решение уравнений Эйнштейна. Отклонение света вычисляется по формуле α ≈ 4GM/(bc²), применимой в слабом поле.">
-          <PhysicsScene3D variant="spacetime" />
+          <PhysicsScene3D variant="spacetime" intensity={params.massSolar / 8} progress={time % 1} />
           <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-primary" />Сетка пространства</span>
             <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-amber-400" />Отклонённый свет</span>
