@@ -1,0 +1,306 @@
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+
+export type PhysicsSceneVariant =
+  | "black-hole"
+  | "binary-orbit"
+  | "spacetime"
+  | "relativity"
+  | "double-slit"
+  | "neutron-stars"
+  | "star-collision"
+  | "spaghettification"
+  | "precession";
+
+type Props = {
+  variant: PhysicsSceneVariant;
+  height?: number;
+  intensity?: number;
+  eccentricity?: number;
+  progress?: number;
+  beta?: number;
+  observePath?: boolean;
+};
+
+const PALETTE = {
+  cyan: 0x67d9ff,
+  blue: 0x397dff,
+  violet: 0x9b83ff,
+  amber: 0xffb45f,
+  white: 0xe8f5ff,
+  hot: 0xff713f,
+};
+
+function makeLine(points: THREE.Vector3[], color: number, opacity = 0.7, dashed = false) {
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  const material = dashed
+    ? new THREE.LineDashedMaterial({ color, transparent: true, opacity, dashSize: 0.18, gapSize: 0.12 })
+    : new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+  const line = new THREE.Line(geometry, material);
+  if (dashed) line.computeLineDistances();
+  return line;
+}
+
+function glow(color: number, strength = 2.2) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
+}
+
+export function PhysicsScene3D({
+  variant,
+  height = 430,
+  intensity = 1,
+  eccentricity = 0.25,
+  progress = 0,
+  beta = 0.7,
+  observePath = false,
+}: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const settings = useRef({ intensity, eccentricity, progress, beta, observePath });
+  settings.current = { intensity, eccentricity, progress, beta, observePath };
+
+  useEffect(() => {
+    const root = host.current;
+    if (!root) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch {
+      root.dataset.webgl = "unavailable";
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+    renderer.setSize(root.clientWidth, height);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    root.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x030711, 0.018);
+    const camera = new THREE.PerspectiveCamera(42, root.clientWidth / height, 0.1, 180);
+    camera.position.set(0, 5.8, 12.8);
+    const target = new THREE.Vector3(0, 0, 0);
+    scene.add(new THREE.HemisphereLight(0x9fcaff, 0x080b18, 1.35));
+    const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
+    key.position.set(5, 9, 7);
+    scene.add(key);
+    const rim = new THREE.PointLight(PALETTE.cyan, 30, 24, 2);
+    rim.position.set(-5, 3, -3);
+    scene.add(rim);
+    const warm = new THREE.PointLight(PALETTE.amber, 20, 18, 2);
+    warm.position.set(4, -2, 4);
+    scene.add(warm);
+
+    // Deep-field stars, distributed in a spherical shell around the experiment.
+    const starCount = 1800;
+    const starPositions = new Float32Array(starCount * 3);
+    const starColors = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const radius = 24 + Math.random() * 70;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = radius * Math.cos(phi);
+      starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+      const tint = Math.random();
+      starColors[i * 3] = 0.55 + tint * 0.45;
+      starColors[i * 3 + 1] = 0.68 + tint * 0.3;
+      starColors[i * 3 + 2] = 0.85 + tint * 0.15;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+    starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.075, vertexColors: true, transparent: true, opacity: 0.92, sizeAttenuation: true }));
+    scene.add(stars);
+
+    const animated: Array<(t: number) => void> = [];
+    const disposables: THREE.Object3D[] = [];
+    const sphere = (radius: number, color: number, roughness = 0.3, metalness = 0.15, emissive = 0x000000) => {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 64, 48),
+        new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: 1.25 })
+      );
+      scene.add(mesh);
+      disposables.push(mesh);
+      return mesh;
+    };
+    const ring = (radius: number, tube: number, color: number, opacity = 0.8) => {
+      const mesh = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, tube, 12, 180),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      scene.add(mesh);
+      disposables.push(mesh);
+      return mesh;
+    };
+    const point = (color: number, power: number, distance: number) => {
+      const light = new THREE.PointLight(color, power, distance, 2);
+      scene.add(light);
+      return light;
+    };
+
+    if (variant === "black-hole") {
+      const hole = sphere(1.18, 0x010207, 0.08, 0.8);
+      const disk = new THREE.Mesh(
+        new THREE.TorusGeometry(2.25, 0.62, 32, 220),
+        new THREE.MeshPhysicalMaterial({ color: 0xff8b42, emissive: 0xb43d12, emissiveIntensity: 1.9, metalness: 0.22, roughness: 0.25, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      );
+      disk.rotation.x = Math.PI / 2.18;
+      scene.add(disk); disposables.push(disk);
+      const inner = ring(1.52, 0.09, 0xffd18a, 0.95);
+      inner.rotation.x = Math.PI / 2.18;
+      const outer = ring(3.15, 0.025, PALETTE.cyan, 0.42);
+      outer.rotation.x = Math.PI / 2.18;
+      const halo = ring(1.32, 0.045, 0xffa65b, 0.8);
+      halo.rotation.x = Math.PI / 2.18;
+      point(0xff7c37, 42, 9).position.set(0, 1.4, 0);
+      animated.push((t) => { disk.rotation.z = t * 0.16; inner.rotation.z = -t * 0.24; outer.rotation.z = t * 0.035; halo.rotation.z = -t * 0.12; hole.rotation.y = t * 0.05; });
+      camera.position.set(0, 6.7, 12.4);
+    } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
+      const isNeutron = variant === "neutron-stars";
+      const isCollision = variant === "star-collision";
+      const isPrecession = variant === "precession";
+      const orbit = new THREE.EllipseCurve(0, 0, 4.0, 2.7, 0, Math.PI * 2, false, 0);
+      const points = orbit.getPoints(220).map(p => new THREE.Vector3(p.x, 0, p.y));
+      scene.add(makeLine(points, isPrecession ? PALETTE.amber : PALETTE.cyan, 0.5));
+      const orbit2 = orbit.getPoints(220).map(p => new THREE.Vector3(p.x * 0.74, 0.04, p.y * 0.74));
+      if (isPrecession) scene.add(makeLine(orbit2, PALETTE.violet, 0.55, true));
+      const a = sphere(isNeutron ? 0.52 : 0.8, isNeutron ? 0xb9e7ff : 0xffc16d, 0.18, 0.3, 0x2e8dff);
+      const b = sphere(isNeutron ? 0.48 : 0.68, isNeutron ? 0x9aafff : 0xff814c, 0.2, 0.25, 0x6b42ff);
+      point(0x80caff, 24, 8);
+      const waveRings = [ring(5.2, 0.018, PALETTE.cyan, 0.35), ring(6.1, 0.012, PALETTE.violet, 0.22)];
+      waveRings.forEach((r, i) => { r.rotation.x = Math.PI / 2; r.scale.setScalar(0.2); });
+      animated.push((t) => {
+        const e = Math.min(0.82, Math.max(0, settings.current.eccentricity));
+        const angle = t * (isNeutron ? 0.8 : 0.38);
+        const sep = isCollision ? Math.max(0.95, 3.2 - (t % 18) * 0.12) : isNeutron ? Math.max(1.25, 3.4 - (t % 24) * 0.09) : 3.4;
+        const x = Math.cos(angle) * sep;
+        const z = Math.sin(angle) * sep * (1 - e * 0.45);
+        a.position.set(-x * 0.5, Math.sin(t * 2) * 0.08, -z * 0.5);
+        b.position.set(x * 0.5, -Math.sin(t * 2) * 0.08, z * 0.5);
+        a.scale.setScalar(isNeutron ? 1 : 1 + Math.max(0, Math.sin(t * 1.4)) * 0.025);
+        b.scale.setScalar(isNeutron ? 1 : 1 + Math.max(0, Math.cos(t * 1.3)) * 0.025);
+        waveRings.forEach((r, i) => { const pulse = ((t * 0.22 + i * 0.45) % 1); r.scale.set(0.4 + pulse * 1.2, 0.4 + pulse * 1.2, 0.4 + pulse * 1.2); (r.material as THREE.MeshBasicMaterial).opacity = 0.38 * (1 - pulse); });
+      });
+      if (isPrecession) camera.position.set(0, 8, 11);
+    } else if (variant === "spacetime") {
+      const grid = new THREE.Group();
+      const size = 11, steps = 24;
+      for (let i = 0; i <= steps; i++) {
+        const v = -size / 2 + size * i / steps;
+        const row: THREE.Vector3[] = [], col: THREE.Vector3[] = [];
+        for (let j = 0; j <= steps; j++) {
+          const u = -size / 2 + size * j / steps;
+          const d = Math.sqrt(u * u + v * v);
+          const depth = 2.3 * Math.exp(-d * d / 5.5);
+          row.push(new THREE.Vector3(u, -depth, v));
+          const dc = Math.sqrt(v * v + u * u);
+          col.push(new THREE.Vector3(v, -2.3 * Math.exp(-dc * dc / 5.5), u));
+        }
+        grid.add(makeLine(row, PALETTE.cyan, 0.35), makeLine(col, PALETTE.blue, 0.32));
+      }
+      scene.add(grid);
+      const mass = sphere(0.8, 0x080a12, 0.12, 0.6);
+      mass.position.y = -1.8;
+      const photonPath = new THREE.CatmullRomCurve3([new THREE.Vector3(-5, 0.4, -2), new THREE.Vector3(-2.6, -0.2, -1.2), new THREE.Vector3(0, -0.9, -0.2), new THREE.Vector3(2.4, -0.2, 1.1), new THREE.Vector3(5, 0.4, 2)]);
+      const ray = makeLine(photonPath.getPoints(180), PALETTE.amber, 0.95);
+      scene.add(ray);
+      const photon = sphere(0.11, 0xfff2c5, 0.1, 0, 0xffb65b);
+      point(0x4a9dff, 26, 12).position.set(0, 2, 0);
+      animated.push((t) => { photon.position.copy(photonPath.getPoint((t * 0.08) % 1)); mass.rotation.y = t * 0.12; });
+      camera.position.set(0, 8, 13);
+    } else if (variant === "relativity") {
+      const ship = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.0, 12), new THREE.MeshStandardMaterial({ color: 0xb8d5e9, metalness: 0.82, roughness: 0.2 }));
+      body.rotation.x = -Math.PI / 2;
+      ship.add(body);
+      const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0x7bdcff, metalness: 0.45, roughness: 0.12, transmission: 0.2, emissive: 0x164d75 }));
+      cockpit.position.z = -0.35; ship.add(cockpit);
+      const wingMat = new THREE.MeshStandardMaterial({ color: 0x47617b, metalness: 0.8, roughness: 0.28 });
+      for (const side of [-1, 1]) { const wing = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.6), wingMat); wing.position.set(side * 0.48, 0, 0.2); ship.add(wing); }
+      scene.add(ship); ship.rotation.y = Math.PI;
+      const streaks: THREE.Line[] = [];
+      for (let i = 0; i < 70; i++) {
+        const x = (Math.random() - 0.5) * 15, y = (Math.random() - 0.5) * 9;
+        const line = makeLine([new THREE.Vector3(x, y, -10), new THREE.Vector3(x, y, -2)], PALETTE.cyan, 0.45);
+        scene.add(line); streaks.push(line);
+      }
+      animated.push((t) => { const v = Math.min(0.995, Math.max(0, settings.current.beta)); ship.position.x = Math.sin(t * 0.3) * 0.2; ship.position.z = -0.2; streaks.forEach((s, i) => { const p = s.geometry.attributes.position as THREE.BufferAttribute; const z = ((t * (1 + v * 7) + i * 0.31) % 10) - 10; p.setZ(0, z - 5); p.setZ(1, z); p.needsUpdate = true; }); });
+      camera.position.set(0, 2.6, 10);
+    } else if (variant === "double-slit") {
+      const source = sphere(0.24, 0xfff1bd, 0.12, 0, 0xffb94f);
+      source.position.set(-4.6, 0, 0);
+      const sourceGlow = ring(0.48, 0.025, PALETTE.amber, 0.8);
+      sourceGlow.position.copy(source.position);
+      const barrierMat = new THREE.MeshStandardMaterial({ color: 0x8ca9c2, metalness: 0.86, roughness: 0.24 });
+      for (const y of [-1.2, 1.2]) { const block = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.65, 1.2), barrierMat); block.position.set(-1, y, 0); scene.add(block); }
+      const slitEdges = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 1.2), barrierMat); slitEdges.position.set(-1, 0, 0); scene.add(slitEdges);
+      const detector = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4.8, 0.18), new THREE.MeshBasicMaterial({ color: 0x8adfff, transparent: true, opacity: 0.18 })); detector.position.set(4.2, 0, 0); scene.add(detector);
+      const waves: THREE.Mesh[] = [];
+      for (let i = 0; i < 6; i++) { const w = ring(0.6 + i * 0.42, 0.012, PALETTE.cyan, 0.5); w.position.set(-3.2, 0, 0); waves.push(w); }
+      const particles: THREE.Mesh[] = [];
+      for (let i = 0; i < 32; i++) { const p = sphere(0.035, 0xffe6a6, 0.1, 0, 0xffa83e); particles.push(p); }
+      animated.push((t) => { waves.forEach((w, i) => { const r = 0.6 + ((t * 0.65 + i * 0.42) % 2.6); w.scale.setScalar(r / (0.6 + i * 0.42)); }); particles.forEach((p, i) => { const phase = (t * 0.18 + i / particles.length) % 1; const slit = i % 2 ? 0.58 : -0.58; p.position.set(-4.4 + phase * 8.1, slit + Math.sin(phase * Math.PI) * (settings.current.observePath ? 0.12 : 0.68), Math.sin(i * 12.4) * 0.16); p.visible = phase > 0.38; }); });
+      camera.position.set(0, 2.5, 13.5);
+    }
+
+    let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
+    const pointerDown = (event: PointerEvent) => { dragging = true; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId); };
+    const pointerMove = (event: PointerEvent) => { if (!dragging) return; yaw += (event.clientX - lastX) * 0.006; pitch = THREE.MathUtils.clamp(pitch + (event.clientY - lastY) * 0.004, -0.85, 0.85); lastX = event.clientX; lastY = event.clientY; };
+    const pointerUp = () => { dragging = false; };
+    const wheel = (event: WheelEvent) => { event.preventDefault(); camera.position.multiplyScalar(event.deltaY > 0 ? 1.08 : 0.92); camera.position.clampLength(6, 28); };
+    renderer.domElement.addEventListener("pointerdown", pointerDown);
+    renderer.domElement.addEventListener("pointermove", pointerMove);
+    renderer.domElement.addEventListener("pointerup", pointerUp);
+    renderer.domElement.addEventListener("pointercancel", pointerUp);
+    renderer.domElement.addEventListener("wheel", wheel, { passive: false });
+
+    let frame = 0;
+    const clock = new THREE.Clock();
+    const animate = () => {
+      frame = requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      stars.rotation.y = t * 0.002;
+      animated.forEach(update => update(t));
+      const radius = camera.position.length();
+      const base = new THREE.Vector3(0, camera.position.y, radius);
+      const rotated = base.applyEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
+      camera.position.copy(rotated);
+      camera.lookAt(target);
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const resize = () => { const w = root.clientWidth; if (!w) return; camera.aspect = w / height; camera.updateProjectionMatrix(); renderer.setSize(w, height); };
+    const observer = new ResizeObserver(resize);
+    observer.observe(root);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", pointerDown);
+      renderer.domElement.removeEventListener("pointermove", pointerMove);
+      renderer.domElement.removeEventListener("pointerup", pointerUp);
+      renderer.domElement.removeEventListener("pointercancel", pointerUp);
+      renderer.domElement.removeEventListener("wheel", wheel);
+      scene.traverse(object => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+          object.geometry?.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => material?.dispose());
+        }
+      });
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, [variant, height]);
+
+  return (
+    <div ref={host} className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-[#030711]" style={{ height }} aria-label="Интерактивная трёхмерная физическая симуляция">
+      <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-2 rounded-full border border-cyan-200/15 bg-slate-950/60 px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-100/80 backdrop-blur">
+        <span className="size-1.5 animate-pulse rounded-full bg-cyan-300" /> 3D · realtime
+      </div>
+      <div className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-md border border-white/10 bg-slate-950/55 px-2.5 py-1.5 text-[10px] text-slate-300/75 backdrop-blur">Перетаскивайте · колесо мыши — масштаб</div>
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,transparent_35%,rgba(1,5,14,0.28)_100%)]" />
+    </div>
+  );
+}
