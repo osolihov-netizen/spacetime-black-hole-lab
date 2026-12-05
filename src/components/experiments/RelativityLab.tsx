@@ -45,7 +45,7 @@ export function RelativityLab() {
           <RunControls running={running && valid} disabled={!valid} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Часы и продольный размер" footer="Верхние часы показывают координатное время неподвижного наблюдателя, нижние — собственное время движущегося тела. Пунктир обозначает собственную длину; высота не сокращается.">
-          <PhysicsScene3D variant="relativity" />
+          <PhysicsScene3D variant="relativity" beta={beta} />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
