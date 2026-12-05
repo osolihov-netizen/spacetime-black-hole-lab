@@ -9,10 +9,20 @@ const MAX_PHOTONS = 5000;
 const SCREEN_WIDTH = 0.12;
 type Hit = { x: number; y: number };
 
+function screenProbability(y: number, wavelength: number, separation: number, width: number, distance: number, observePath: boolean): number {
+  if (!observePath) return interferenceIntensity(y, wavelength, separation, width, distance);
+  // Which-path information removes the interference cross-term.
+  const theta = Math.atan2(y, distance);
+  const argument = (Math.PI * width * Math.sin(theta)) / wavelength;
+  const sinc = Math.abs(argument) < 1e-12 ? 1 : Math.sin(argument) / argument;
+  return sinc ** 2;
+}
+
 export function InterferenceLab() {
   const [params, setParams] = useState(DEFAULTS);
   const [running, setRunning] = useState(false);
   const [count, setCount] = useState(0);
+  const [observePath, setObservePath] = useState(false);
   const [resetVersion, setResetVersion] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hitsRef = useRef<Hit[]>([]);
@@ -22,7 +32,8 @@ export function InterferenceLab() {
   const separation = params.separationUm * 1e-6;
   const width = params.widthUm * 1e-6;
   const spacing = fringeSpacing(wavelength, separation, params.screenDistance);
-  const resetKey = `${params.wavelengthNm}:${params.separationUm}:${params.widthUm}:${params.screenDistance}`;
+  const resetKey = `${params.wavelengthNm}:${params.separationUm}:${params.widthUm}:${params.screenDistance}:${observePath}`;
+  const probabilityAt = useCallback((y: number) => screenProbability(y, wavelength, separation, width, params.screenDistance, observePath), [wavelength, separation, width, params.screenDistance, observePath]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -37,7 +48,7 @@ export function InterferenceLab() {
     ctx.fillStyle = styles.getPropertyValue("--primary").trim();
     for (let x = 0; x < w; x += 2) {
       const y = ((x / w) - 0.5) * SCREEN_WIDTH;
-      const intensity = interferenceIntensity(y, wavelength, separation, width, params.screenDistance);
+      const intensity = probabilityAt(y);
       ctx.globalAlpha = intensity * 0.42;
       ctx.fillRect(x, 0, 2, h);
     }
@@ -46,7 +57,7 @@ export function InterferenceLab() {
     const dot = Math.max(1.2, window.devicePixelRatio || 1);
     for (const hit of hitsRef.current) ctx.fillRect(hit.x * w, hit.y * h, dot, dot);
     ctx.globalAlpha = 1;
-  }, [wavelength, separation, width, params.screenDistance]);
+  }, [probabilityAt]);
 
   useEffect(() => {
     hitsRef.current = [];
@@ -85,7 +96,7 @@ export function InterferenceLab() {
       for (let i = 0; i < additions && countRef.current < MAX_PHOTONS; i += 1) {
         for (let attempt = 0; attempt < 80; attempt += 1) {
           const y = (randomRef.current() - 0.5) * SCREEN_WIDTH;
-          if (randomRef.current() <= interferenceIntensity(y, wavelength, separation, width, params.screenDistance)) {
+          if (randomRef.current() <= probabilityAt(y)) {
             hitsRef.current.push({ x: y / SCREEN_WIDTH + 0.5, y: randomRef.current() });
             countRef.current += 1;
             break;
@@ -102,7 +113,7 @@ export function InterferenceLab() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [running, params.photonsPerSecond, wavelength, separation, width, params.screenDistance, draw]);
+  }, [running, params.photonsPerSecond, wavelength, separation, width, params.screenDistance, draw, probabilityAt]);
 
   const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => {
     const next = { ...current, ...value };
@@ -118,7 +129,7 @@ export function InterferenceLab() {
   return (
     <div className="space-y-6 p-6 sm:p-10">
       <PageHeader index="06" title="Собственный эксперимент" kicker="Две щели">
-        Настройте интерференционный опыт и запускайте регистрацию отдельных событий. Точки появляются случайно с вероятностью, пропорциональной рассчитанной интенсивности, поэтому картина возникает из статистики, а не рисуется заранее.
+        Настройте двухщелевой опыт, регистрируйте отдельные фотоны и проверьте, как измерение пути меняет распределение попаданий. Картина складывается постепенно из отдельных событий.
       </PageHeader>
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="space-y-4">
@@ -131,9 +142,18 @@ export function InterferenceLab() {
               <SliderField id="interference-rate" label="Темп регистрации" value={params.photonsPerSecond} min={10} max={500} step={10} displayValue={`${params.photonsPerSecond} событий/с`} onChange={(photonsPerSecond) => patch({ photonsPerSecond })} />
             </div>
           </Panel>
+          <Panel title="Измерение пути частицы">
+            <div className="space-y-3">
+              <button type="button" aria-pressed={observePath} onClick={() => { setRunning(false); setObservePath((value) => !value); }} className="w-full rounded-md border border-glass-border bg-primary/10 px-3 py-2.5 text-left text-xs text-foreground transition-colors hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-ring">
+                {observePath ? "Наблюдение пути: ВКЛ" : "Наблюдение пути: ВЫКЛ"}
+                <span className="mt-1 block text-[11px] text-muted-foreground">{observePath ? "Путь известен: интерференционные полосы исчезают." : "Путь не измеряется: амплитуды от двух щелей интерферируют."}</span>
+              </button>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">Переключение очищает экран. При включённом измерении пути интерференционный член исключается из модели.</p>
+            </div>
+          </Panel>
           <RunControls running={running} onToggle={toggle} onReset={reset} />
         </div>
-        <VisualizationPanel title="Экран регистрации" footer="Ширина экрана — 0,12 м. Голубой фон — аналитическая нормированная интенсивность; янтарные точки — независимо сгенерированные события. Изменение физических параметров очищает серию, чтобы не смешивать разные распределения.">
+        <VisualizationPanel title={observePath ? "Экран регистрации · путь измеряется" : "Экран регистрации · интерференция"} footer="Ширина экрана — 0,12 м. Голубой фон — рассчитанное распределение вероятностей; янтарные точки — отдельные события. При измерении пути интерференционный член исключён. Изменение параметров очищает серию.">
           <canvas ref={canvasRef} className="h-80 w-full rounded-lg border border-glass-border" role="img" aria-label={`Интерференционная картина, зарегистрировано ${count} событий`} />
           <div className="mt-3 flex items-center justify-between gap-3 font-mono text-xs text-muted-foreground">
             <span>−60 мм</span><span className="text-foreground">{count} / {MAX_PHOTONS} событий</span><span>+60 мм</span>
@@ -147,8 +167,8 @@ export function InterferenceLab() {
         <ValueCard label="Первый минимум θ₁" value={formatSci(firstInterferenceMinimum(wavelength, separation) * 180 / Math.PI)} unit="°" note="Точное значение arcsin(λ/d)." />
         <ValueCard label="Ширина центрального максимума" value={formatSci(2 * spacing)} unit="м" note="Расстояние между первыми тёмными полосами в параксиальном приближении." />
       </div>
-      <FormulaPanel title="Дифракция и интерференция" formula="I(y) = I₀ cos²(πd sinθ/λ) · sinc²(πb sinθ/λ)">
-        θ = arctan(y/L), sinc(x) = sin(x)/x, λ — длина волны (м), d — расстояние между центрами щелей (м), b — ширина щели (м), L — расстояние до экрана (м). Для малых углов Δy = λL/d. Модель учитывает дальнюю зону и однощелевую огибающую, но не поляризацию и когерентность реального источника.
+      <FormulaPanel title="Дифракция и интерференция" formula={observePath ? "I(y) ∝ sinc²(πb sinθ/λ)" : "I(y) = I₀ cos²(πd sinθ/λ) · sinc²(πb sinθ/λ)"}>
+        θ = arctan(y/L), sinc(x) = sin(x)/x, λ — длина волны, d — расстояние между центрами щелей, b — ширина щели, L — расстояние до экрана. Без измерения пути присутствует множитель cos²; при регистрации пути он исчезает, остаётся однощелевая огибающая. Для малых углов Δy = λL/d. Это идеализированная модель когерентного источника и дальней зоны.
       </FormulaPanel>
     </div>
   );
