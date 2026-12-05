@@ -219,3 +219,29 @@ export function tidalToSelfGravityRatio(blackHoleMass: number, starMass: number,
   const selfGravity = (G * starMass) / starRadius ** 2;
   return tidal / selfGravity;
 }
+
+
+/** Approximate main-sequence stellar radius in solar radii from mass in solar masses. */
+export function mainSequenceRadiusSolar(massSolar: number): number {
+  assertPositive(massSolar, "massSolar");
+  return massSolar ** 0.8;
+}
+
+/** Relative speed for a radial, initially-resting Newtonian two-body fall from r0 to r. */
+export function radialCollisionSpeed(m1: number, m2: number, initialDistance: number, distance: number): number {
+  assertPositive(m1, "m1");
+  assertPositive(m2, "m2");
+  assertPositive(initialDistance, "initialDistance");
+  assertPositive(distance, "distance");
+  if (distance > initialDistance) throw new RangeError("distance cannot exceed initialDistance");
+  return Math.sqrt(2 * G * (m1 + m2) * (1 / distance - 1 / initialDistance));
+}
+
+/** Newtonian relative kinetic energy for the two-body radial collision. */
+export function radialCollisionKineticEnergy(m1: number, m2: number, speed: number): number {
+  assertPositive(m1, "m1");
+  assertPositive(m2, "m2");
+  if (!Number.isFinite(speed) || speed < 0) throw new RangeError("speed must be finite and non-negative");
+  const reducedMass = (m1 * m2) / (m1 + m2);
+  return 0.5 * reducedMass * speed ** 2;
+}
