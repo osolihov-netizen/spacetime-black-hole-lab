@@ -156,3 +156,14 @@ export function schwarzschildLightDeflection(mass: number, impactParameter: numb
   assertPositive(impactParameter, "impactParameter");
   return (4 * G * mass) / (impactParameter * C ** 2);
 }
+
+
+/** Leading Schwarzschild perihelion advance per orbit, in radians (weak-field limit). */
+export function schwarzschildPerihelionAdvance(mass: number, semiMajorAxis: number, eccentricity: number): number {
+  assertPositive(mass, "mass");
+  assertPositive(semiMajorAxis, "semiMajorAxis");
+  if (!Number.isFinite(eccentricity) || eccentricity < 0 || eccentricity >= 1) {
+    throw new RangeError("eccentricity must be finite and in [0, 1)");
+  }
+  return (6 * Math.PI * G * mass) / (semiMajorAxis * C ** 2 * (1 - eccentricity ** 2));
+}

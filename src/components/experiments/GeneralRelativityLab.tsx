@@ -3,6 +3,7 @@ import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { schwarzschildLightDeflection } from "@/lib/experiments";
+import { OrbitalPrecessionLab } from "@/components/experiments/OrbitalPrecessionLab";
 import { M_SUN, formatDuration, formatSci, schwarzschildRadius, staticTimeDilation } from "@/lib/physics";
 
 const DEFAULTS = { massSolar: 5, radiusRs: 3, impactRs: 12 };
@@ -101,6 +102,7 @@ export function GeneralRelativityLab() {
           <div><strong className="text-foreground">3. Свет.</strong> Луч отклоняется даже если у фотона нет массы покоя: в ОТО свет движется по нулевым геодезическим искривлённого пространства-времени.</div>
         </div>
       </Panel>
+      <OrbitalPrecessionLab />
     </div>
   );
 }
