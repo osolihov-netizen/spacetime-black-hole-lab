@@ -360,18 +360,16 @@ export function PhysicsScene3D({
       scene.add(barycenter);
       const bodyA = sphere(0.72, 0xffc16d, 0.16, 0.08, 0xffa044);
       const bodyB = sphere(0.48, 0x9bcaff, 0.16, 0.12, 0x3b75ff);
+      const bodyBMaterial = bodyB.material as THREE.MeshPhysicalMaterial;
+      bodyBMaterial.map = null;
+      bodyBMaterial.color.set(0x9bcaff);
+      bodyBMaterial.emissive.set(0x244fbd);
+      bodyBMaterial.needsUpdate = true;
       point(0xffbd70, 34, 12).position.set(-3.2, 2.5, 1.5);
       point(0x70caff, 25, 10).position.set(3.2, 1.8, -1.5);
-      const velocityA = makeLine([new THREE.Vector3(), new THREE.Vector3(0, 0, 0.01)], PALETTE.violet, 0.95);
-      const velocityB = makeLine([new THREE.Vector3(), new THREE.Vector3(0, 0, 0.01)], PALETTE.cyan, 0.95);
+      const velocityA = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0.5, PALETTE.violet, 0.16, 0.09);
+      const velocityB = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0.5, PALETTE.cyan, 0.16, 0.09);
       scene.add(velocityA, velocityB);
-      const updateArrowLine = (line: THREE.Line, origin: THREE.Vector3, angle: number, length: number) => {
-        const attr = line.geometry.attributes.position as THREE.BufferAttribute;
-        attr.setXYZ(0, origin.x, origin.y + 0.03, origin.z);
-        attr.setXYZ(1, origin.x + Math.cos(angle) * length, origin.y + 0.03, origin.z - Math.sin(angle) * length);
-        attr.needsUpdate = true;
-        line.geometry.computeBoundingSphere();
-      };
       animated.push((t) => {
         const e = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         const q = THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.000001, 0.999999);
@@ -393,8 +391,12 @@ export function PhysicsScene3D({
         const radiusB = 0.22 + 0.42 * Math.cbrt(q);
         bodyA.scale.setScalar(radiusA / 0.72);
         bodyB.scale.setScalar(radiusB / 0.48);
-        updateArrowLine(velocityA, bodyA.position, Math.atan2(-q * dz, -q * dx), 0.34 + Math.min(0.65, q * 1.8));
-        updateArrowLine(velocityB, bodyB.position, Math.atan2((1 - q) * dz, (1 - q) * dx), 0.42);
+        velocityA.position.copy(bodyA.position);
+        velocityA.setDirection(new THREE.Vector3(-dx, 0, -dz).normalize());
+        velocityA.setLength(0.32 + Math.min(0.62, q * 1.8), 0.16, 0.09);
+        velocityB.position.copy(bodyB.position);
+        velocityB.setDirection(new THREE.Vector3(dx, 0, dz).normalize());
+        velocityB.setLength(0.42, 0.16, 0.09);
         trackA.visible = q > 0.001;
         (trackA.material as THREE.LineBasicMaterial).opacity = q > 0.001 ? 0.78 : 0;
       });
