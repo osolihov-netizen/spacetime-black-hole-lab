@@ -43,6 +43,17 @@ export function CasimirLab() {
   const effectiveLogDistance = params.logDistance;
   const effectiveDistance = 10 ** effectiveLogDistance;
 
+  useEffect(() => {
+    if (running && params.logDistance <= GAP_MIN) setRunning(false);
+  }, [running, params.logDistance]);
+
+  const toggleRunning = () => {
+    if (!running && params.logDistance <= GAP_MIN) {
+      setParams((current) => ({ ...current, logDistance: GAP_MAX }));
+    }
+    setRunning((value) => !value);
+  };
+
   const patch = (value: Partial<typeof DEFAULTS>) => {
     setRunning(false);
     setParams((current) => ({ ...current, ...value }));
@@ -56,7 +67,7 @@ export function CasimirLab() {
   const chartPath = useMemo(() => {
     const points = Array.from({ length: 81 }, (_, index) => {
       const logA = GAP_MAX - ((GAP_MAX - GAP_MIN) * index) / 80;
-      const x = ((logA - GAP_MIN) / (GAP_MAX - GAP_MIN)) * 400;
+      const x = 20 + ((logA - GAP_MIN) / (GAP_MAX - GAP_MIN)) * 400;
       const y = 180 - relativeForce(10 ** logA) * 160;
       return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
     });
@@ -104,7 +115,7 @@ export function CasimirLab() {
               </div>
             </div>
           </Panel>
-          <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={reset} />
+          <RunControls running={running} onToggle={toggleRunning} onReset={reset} />
         </div>
         <VisualizationPanel
           title="Трёхмерная модель: пластины и вакуум между ними"
@@ -121,8 +132,8 @@ export function CasimirLab() {
         <ValueCard label="Энергия на площадь U/S" value={formatSci(casimirEnergyPerArea(effectiveDistance))} unit="Дж/м²" note="Отсчёт от бесконечно удалённых пластин." />
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <VisualizationPanel title="Зависимость силы от зазора" footer="Логарифмическая шкала по оси a (от 10 нм до 10 мкм). Модуль давления растёт как 1/a⁴: при сближении на один порядок сила увеличивается в 10 000 раз. Маркер — текущее положение.">
-          <svg viewBox="0 0 440 220" className="h-[240px] w-full" role="img" aria-label="График зависимости давления Казимира от зазора">
+        <VisualizationPanel title="Зависимость модуля давления от зазора" footer="Логарифмическая шкала по оси a (от 10 нм до 10 мкм). Модуль давления растёт как 1/a⁴: при сближении на один порядок давление увеличивается в 10 000 раз. Маркер — текущее положение.">
+          <svg viewBox="0 0 440 220" className="h-[240px] w-full" role="img" aria-label="Логарифмический график модуля давления Казимира от зазора">
             <defs>
               <linearGradient id="casimir-chart-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--amber)" stopOpacity="0.35" />
