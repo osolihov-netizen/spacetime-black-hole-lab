@@ -19,7 +19,7 @@ export function MainSequenceStarCollisionLab() {
   const contactSolar = radius1Solar + radius2Solar;
   const initial = params.initialDistanceSolar * R_SUN;
   const contact = contactSolar * R_SUN;
-  const { time, reset } = useExperimentTime(running, 1 / 30, `${params.mass1}:${params.mass2}:${params.initialDistanceSolar}`);
+  const { time, reset } = useExperimentTime(running, 1.2, `${params.mass1}:${params.mass2}:${params.initialDistanceSolar}`);
   const progress = Math.min(1, time / DURATION);
   const eased = progress * progress * (3 - 2 * progress);
   const separation = initial - (initial - contact) * eased;
