@@ -62,7 +62,7 @@ export function GravityLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Орбиты относительно центра масс" footer="Траектории рассчитаны по решению уравнения Кеплера. Размеры тел условны; центр масс неподвижен. Изменение масс меняет период и распределение орбит, расстояние — масштаб траекторий.">
-          <PhysicsScene3D variant="binary-orbit" />
+          <PhysicsScene3D variant="binary-orbit" eccentricity={params.eccentricity} progress={time % 1} />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
