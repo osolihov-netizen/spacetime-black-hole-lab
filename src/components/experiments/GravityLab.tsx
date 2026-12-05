@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
@@ -12,14 +12,6 @@ import { StellarSpaghettificationLab } from "@/components/experiments/StellarSpa
 const DEFAULTS = { logM1: Math.log10(5.9722e24), logM2: Math.log10(M_SUN), logDistance: Math.log10(1.495978707e11), eccentricity: 0.2, daysPerSecond: 20 };
 const MAX_DISTANCE = 5e11;
 
-function pathFor(body: 1 | 2, period: number, a: number, e: number, m1: number, m2: number, scale: number): string {
-  return Array.from({ length: 129 }, (_, index) => {
-    const point = orbitState((period * index) / 128, a, e, m1, m2);
-    const x = body === 1 ? point.x1 : point.x2;
-    const y = body === 1 ? point.y1 : point.y2;
-    return `${index === 0 ? "M" : "L"}${(x * scale).toFixed(2)},${(-y * scale).toFixed(2)}`;
-  }).join(" ");
-}
 
 export function GravityLab() {
   const [params, setParams] = useState(DEFAULTS);
@@ -34,10 +26,6 @@ export function GravityLab() {
   const scale = 210 / (a * (1 + params.eccentricity));
   const currentDistance = Math.hypot(state.relativeX, state.relativeY);
   const currentForce = newtonianForce(m1, m2, currentDistance);
-  const paths = useMemo(() => ({
-    first: pathFor(1, period, a, params.eccentricity, m1, m2, scale),
-    second: pathFor(2, period, a, params.eccentricity, m1, m2, scale),
-  }), [period, a, params.eccentricity, m1, m2, scale]);
   const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => ({ ...current, ...value }));
   const resetAll = () => { setParams(DEFAULTS); setRunning(false); reset(); };
   const r1 = Math.min(17, Math.max(5, 7 + (params.logM1 - 24) * 1.4));
