@@ -638,7 +638,7 @@ export function PhysicsScene3D({
       camera.position.set(0, 5.2, 10.8);
     } else if (variant === "black-hole-merger") {
       const binary = new THREE.Group(); scene.add(binary);
-      const rA = 0.88, rB = 0.9;
+      const rA = 0.88;
       const holeA = sphere(rA, 0x010207, 0.02, 0.98);
       const holeB = sphere(rB, 0x010207, 0.02, 0.98);
       const diskA = accretionDisk(1.08, 1.9); diskA.rotation.x = Math.PI / 2.08;
@@ -773,7 +773,6 @@ export function PhysicsScene3D({
       const positions = new Float32Array(ejectaCount * 3), directions = new Float32Array(ejectaCount * 3), speeds = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
         const y = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, q = Math.sqrt(1 - y * y);
-        const asymmetry = 1 + settings.current.eccentricity * 0.45 * Math.cos(a * 3 + y * 5);
         directions[i * 3] = Math.cos(a) * q;
         directions[i * 3 + 1] = y;
         directions[i * 3 + 2] = Math.sin(a) * q;
