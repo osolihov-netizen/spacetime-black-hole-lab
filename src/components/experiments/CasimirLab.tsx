@@ -1,66 +1,155 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
-import { FormulaPanel, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
+import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { casimirEnergyPerArea, casimirForce, casimirPressure } from "@/lib/experiments";
 import { formatSci } from "@/lib/physics";
 
-const DEFAULTS = { logDistance: Math.log10(100e-9), logArea: Math.log10(1e-4) };
+const CasimirScene = lazy(() => import("./CasimirScene"));
 
-function modePath(left: number, right: number, y: number, mode: number): string {
-  const points = Array.from({ length: 81 }, (_, index) => {
-    const t = index / 80;
-    const x = left + (right - left) * t;
-    const yy = y + Math.sin(mode * Math.PI * t) * 9;
-    return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${yy.toFixed(1)}`;
-  });
-  return points.join(" ");
+const DEFAULTS = { logDistance: Math.log10(100e-9), logArea: Math.log10(1e-4) };
+const GAP_MIN = Math.log10(10e-9);
+const GAP_MAX = Math.log10(10e-6);
+
+/** Relative attraction on a log axis for the F(a) chart (a in metres). */
+function relativeForce(a: number): number {
+  const logMin = Math.log10(Math.abs(casimirPressure(10 ** GAP_MAX)));
+  const logMax = Math.log10(Math.abs(casimirPressure(10 ** GAP_MIN)));
+  const logP = Math.log10(Math.abs(casimirPressure(a)));
+  return (logP - logMin) / (logMax - logMin);
 }
 
 export function CasimirLab() {
   const [params, setParams] = useState(DEFAULTS);
+  const [running, setRunning] = useState(false);
+  const [resetVersion, setResetVersion] = useState(0);
   const distance = 10 ** params.logDistance;
   const area = 10 ** params.logArea;
   const pressure = casimirPressure(distance);
-  const gap = 38 + ((params.logDistance - Math.log10(10e-9)) / (Math.log10(10e-6) - Math.log10(10e-9))) * 145;
-  const left = 220 - gap / 2;
-  const right = 220 + gap / 2;
-  const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => ({ ...current, ...value }));
+  const force = casimirForce(distance, area);
+
+  // Animated approach: while running, the plates drift towards the minimum gap.
+  // Any slider change stops the drift (patch sets running = false).
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => {
+      setParams((current) => {
+        if (current.logDistance <= GAP_MIN) return current;
+        return { ...current, logDistance: Math.max(GAP_MIN, current.logDistance - 0.015) };
+      });
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [running]);
+
+  const effectiveLogDistance = params.logDistance;
+  const effectiveDistance = 10 ** effectiveLogDistance;
+
+  const patch = (value: Partial<typeof DEFAULTS>) => {
+    setRunning(false);
+    setParams((current) => ({ ...current, ...value }));
+  };
+  const reset = () => {
+    setRunning(false);
+    setResetVersion((value) => value + 1);
+    setParams(DEFAULTS);
+  };
+
+  const chartPath = useMemo(() => {
+    const points = Array.from({ length: 81 }, (_, index) => {
+      const logA = GAP_MAX - ((GAP_MAX - GAP_MIN) * index) / 80;
+      const x = ((logA - GAP_MIN) / (GAP_MAX - GAP_MIN)) * 400;
+      const y = 180 - relativeForce(10 ** logA) * 160;
+      return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    return points.join(" ");
+  }, []);
+  const markerX = ((effectiveLogDistance - GAP_MIN) / (GAP_MAX - GAP_MIN)) * 400;
+  const markerY = 180 - relativeForce(effectiveDistance) * 160;
+
+  const exampleForce = casimirForce(effectiveDistance, area);
+  const examplePressure = casimirPressure(effectiveDistance);
 
   return (
     <div className="space-y-6 p-6 sm:p-10">
       <PageHeader index="04" title="Квантовый вакуум" kicker="Эффект Казимира">
-        Приближайте две идеально проводящие пластины и наблюдайте, как ограничение электромагнитных мод вакуума создаёт измеримое притяжение.
+        Приближайте две идеально проводящие пластины и наблюдайте, как ограничение электромагнитных мод вакуума создаёт измеримое притяжение. Флуктуации показаны как слои интенсивности поля, а не как частицы: виртуальные фотоны — не шарики, летающие между пластинами.
       </PageHeader>
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <Panel title="Параметры пластин">
-          <div className="space-y-6">
-            <SliderField id="casimir-distance" label="Зазор a" value={params.logDistance} min={Math.log10(10e-9)} max={Math.log10(10e-6)} step={0.005} displayValue={`${formatSci(distance)} м · ${formatSci(distance * 1e9)} нм`} onChange={(logDistance) => patch({ logDistance })} hint="Диапазон: от 10 нм до 10 мкм; шкала логарифмическая." />
-            <SliderField id="casimir-area" label="Площадь S" value={params.logArea} min={-6} max={-2} step={0.01} displayValue={`${formatSci(area)} м²`} onChange={(logArea) => patch({ logArea })} hint="Площадь влияет на силу, но не на давление." />
-            <div className="rounded-lg border border-glass-border p-3 text-xs leading-relaxed text-muted-foreground">
-              Знак «минус» означает притяжение. При уменьшении зазора в 10 раз модуль давления возрастает в 10 000 раз.
+        <div className="space-y-4">
+          <Panel title="Параметры пластин">
+            <div className="space-y-5">
+              <SliderField
+                id="casimir-distance"
+                label="Зазор a"
+                value={effectiveLogDistance}
+                min={GAP_MIN}
+                max={GAP_MAX}
+                step={0.005}
+                displayValue={`${formatSci(effectiveDistance)} м · ${formatSci(effectiveDistance * 1e9)} нм`}
+                onChange={(logDistance) => patch({ logDistance })}
+                hint="Диапазон: от 10 нм до 10 мкм; шкала логарифмическая. При запуске пластины сближаются."
+              />
+              <SliderField
+                id="casimir-area"
+                label="Площадь S"
+                value={params.logArea}
+                min={-6}
+                max={-2}
+                step={0.01}
+                displayValue={`${formatSci(area)} м²`}
+                onChange={(logArea) => patch({ logArea })}
+                hint="Площадь влияет на силу, но не на давление."
+              />
+              <div className="rounded-lg border border-glass-border p-3 text-xs leading-relaxed text-muted-foreground">
+                Знак «минус» означает притяжение. При уменьшении зазора в 10 раз модуль давления возрастает в 10 000 раз.
+              </div>
             </div>
-          </div>
-        </Panel>
-        <VisualizationPanel title="Моды поля между пластинами" footer="Схема показывает первые допустимые продольные моды k_z = nπ/a, а не частицы. Снаружи пластин спектр мод непрерывен. Зазор на схеме изменяется по логарифмической шкале.">
-          <svg viewBox="0 0 440 330" className="h-[360px] w-full" role="img" aria-label="Две проводящие пластины и допустимые моды электромагнитного поля">
-            <path d={`M${left},35 V285 M${right},35 V285`} stroke="var(--primary)" strokeWidth="10" strokeLinecap="round" />
-            {[1, 2, 3].map((mode) => <path key={mode} d={modePath(left + 6, right - 6, 80 + mode * 55, mode)} fill="none" stroke="var(--amber)" strokeWidth="1.8" strokeOpacity={0.95 - mode * 0.12} />)}
-            {[55, 95, 145, 205, 255].map((y, index) => <path key={y} d={modePath(30, left - 12, y, index % 3 + 1)} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.35" />)}
-            {[65, 120, 185, 240].map((y, index) => <path key={y} d={modePath(right + 12, 410, y, index % 2 + 1)} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.35" />)}
-            <path d={`M${left - 48},300 H${left - 12} M${left - 20},292 L${left - 10},300 L${left - 20},308 M${right + 48},300 H${right + 12} M${right + 20},292 L${right + 10},300 L${right + 20},308`} fill="none" stroke="var(--amber)" strokeWidth="1.5" />
-            <text x={left} y="22" textAnchor="middle" fill="var(--primary)" fontSize="12">пластина 1</text>
-            <text x={right} y="22" textAnchor="middle" fill="var(--primary)" fontSize="12">пластина 2</text>
-            <text x="220" y="322" textAnchor="middle" fill="var(--muted-foreground)" fontSize="11">a = {formatSci(distance)} м</text>
-          </svg>
+          </Panel>
+          <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={reset} />
+        </div>
+        <VisualizationPanel
+          title="Трёхмерная модель: пластины и вакуум между ними"
+          footer="Голубые слои — интенсивность флуктуаций электромагнитного поля (стоячие волны между пластинами), янтарные кривые — первые допустимые моды nπ/a. Стрелки показывают направление и относительную величину давления. Внутри зазора спектр мод дискретен, снаружи — непрерывен."
+        >
+          <Suspense fallback={<div className="h-[440px] w-full animate-pulse rounded-lg bg-background/40" />}>
+            <CasimirScene gap={effectiveDistance} running={running} resetKey={resetVersion} />
+          </Suspense>
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <ValueCard label="Давление P" value={formatSci(pressure)} unit="Па" note="Отрицательное давление направлено на сближение пластин." />
-        <ValueCard label="Сила F = P·S" value={formatSci(casimirForce(distance, area))} unit="Н" note={`Для площади ${formatSci(area)} м².`} />
-        <ValueCard label="Энергия на площадь U/S" value={formatSci(casimirEnergyPerArea(distance))} unit="Дж/м²" note="Отсчёт от бесконечно удалённых пластин." />
+        <ValueCard label="Давление P" value={formatSci(examplePressure)} unit="Па" note="Отрицательное давление направлено на сближение пластин." />
+        <ValueCard label="Сила F = P·S" value={formatSci(exampleForce)} unit="Н" note={`Для площади ${formatSci(area)} м².`} />
+        <ValueCard label="Энергия на площадь U/S" value={formatSci(casimirEnergyPerArea(effectiveDistance))} unit="Дж/м²" note="Отсчёт от бесконечно удалённых пластин." />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <VisualizationPanel title="Зависимость силы от зазора" footer="Логарифмическая шкала по оси a (от 10 нм до 10 мкм). Модуль давления растёт как 1/a⁴: при сближении на один порядок сила увеличивается в 10 000 раз. Маркер — текущее положение.">
+          <svg viewBox="0 0 440 220" className="h-[240px] w-full" role="img" aria-label="График зависимости давления Казимира от зазора">
+            <defs>
+              <linearGradient id="casimir-chart-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--amber)" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="var(--amber)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <line x1="20" y1="180" x2="420" y2="180" stroke="var(--glass-border)" />
+            <line x1="20" y1="20" x2="20" y2="180" stroke="var(--glass-border)" />
+            <path d={`${chartPath} L420,180 L20,180 Z`} fill="url(#casimir-chart-fill)" />
+            <path d={chartPath} fill="none" stroke="var(--amber)" strokeWidth="2" />
+            <circle cx={20 + markerX} cy={markerY} r="5" fill="var(--primary)" stroke="var(--foreground)" strokeWidth="1.5" />
+            <text x="20" y="200" fill="var(--muted-foreground)" fontSize="11">a = 10 мкм</text>
+            <text x="420" y="200" textAnchor="end" fill="var(--muted-foreground)" fontSize="11">10 нм</text>
+            <text x="30" y="30" fill="var(--muted-foreground)" fontSize="11">|P|, лог. шкала</text>
+          </svg>
+        </VisualizationPanel>
+        <Panel title="Пример расчёта">
+          <div className="space-y-2 font-mono text-xs leading-relaxed text-muted-foreground">
+            <p>a = {formatSci(effectiveDistance)} м</p>
+            <p>P = −π²ℏc / (240·a⁴) = {formatSci(examplePressure)} Па</p>
+            <p>F = P·S = {formatSci(examplePressure)} · {formatSci(area)} = {formatSci(exampleForce)} Н</p>
+            <p className="text-foreground">Сила равна весу тела массой {formatSci(Math.abs(exampleForce) / 9.80665)} кг на Земле.</p>
+          </div>
+        </Panel>
       </div>
       <FormulaPanel title="Идеализированная формула Казимира" formula="P = −π²ℏc / (240a⁴)">
-        ℏ — приведённая постоянная Планка (Дж·с), c = 299 792 458 м/с, a — зазор (м), S — площадь (м²). Формула справедлива для двух параллельных идеальных проводников при нулевой температуре, без краевых эффектов. Реальные материалы, температура и шероховатость меняют результат.
+        ℏ = 1,0546×10⁻³⁴ Дж·с — приведённая постоянная Планка; c = 299 792 458 м/с — скорость света; a — зазор между пластинами (м); P — давление (Па); S — площадь пластин (м²); F = P·S — сила (Н). Формула справедлива для двух параллельных идеальных проводников при нулевой температуре, без краевых эффектов. Реальные материалы, температура и шероховатость меняют результат. Квантовые флуктуации — это колебания самого поля, а не частицы, летающие между пластинами.
       </FormulaPanel>
     </div>
   );

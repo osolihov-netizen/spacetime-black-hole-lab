@@ -1,0 +1,248 @@
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+
+export interface CasimirSceneParams {
+  /** Gap between plates in metres. */
+  gap: number;
+  running: boolean;
+  /** Increments on reset: rewinds fluctuation phase. */
+  resetKey: number;
+}
+
+const BLUE = 0x6db4d8;
+const AMBER = 0xd8944e;
+
+// Log-scale visual range: 10 nm … 10 µm mapped to a plate separation of 0.8…8 units.
+const VIS_MIN = Math.log10(0.01);
+const VIS_MAX = Math.log10(10);
+const visualGap = (gapMetres: number) => {
+  const um = gapMetres * 1e6;
+  const t = (Math.log10(Math.min(Math.max(um, 0.01), 10)) - VIS_MIN) / (VIS_MAX - VIS_MIN);
+  return 0.8 + t * 7.2;
+};
+
+/**
+ * Real-time 3D illustration of the Casimir effect: two conducting plates,
+ * vacuum fluctuation sheets between them, standing-wave modes and force arrows.
+ * Fluctuations are rendered as field-intensity layers, NOT particles:
+ * virtual photons are not literal balls flying between the plates.
+ */
+export default function CasimirScene({ gap, running, resetKey }: CasimirSceneParams) {
+  const mountRef = useRef<HTMLDivElement>(null);
+  const params = useRef({ gap, running, resetKey });
+  params.current = { gap, running, resetKey };
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch {
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    const orbitRadius = 15;
+    let azimuth = 0.72;
+    camera.position.set(9.5, 6.5, 11);
+
+    scene.add(new THREE.AmbientLight(0x404860, 1.1));
+    const key = new THREE.DirectionalLight(0xbfd8ee, 1.6);
+    key.position.set(6, 10, 7);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x6db4d8, 0.9);
+    rim.position.set(-7, 4, -6);
+    scene.add(rim);
+
+    // Conducting plates: metallic slabs
+    const plateGeo = new THREE.BoxGeometry(1, 1, 1);
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x9fb4c8,
+      metalness: 0.92,
+      roughness: 0.32,
+      emissive: 0x0a1420,
+      emissiveIntensity: 0.35,
+    });
+    const topPlate = new THREE.Mesh(plateGeo, plateMat);
+    const bottomPlate = new THREE.Mesh(plateGeo, plateMat);
+    scene.add(topPlate, bottomPlate);
+
+    const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+    const edgeMat = new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.55 });
+    const topEdges = new THREE.LineSegments(edgeGeo, edgeMat);
+    const bottomEdges = new THREE.LineSegments(edgeGeo, edgeMat);
+    scene.add(topEdges, bottomEdges);
+
+    // Vacuum fluctuation sheets between the plates (additive translucent layers)
+    const SHEETS = 10;
+    const sheetGeo = new THREE.PlaneGeometry(1, 1, 48, 1);
+    const sheetMats: THREE.MeshBasicMaterial[] = [];
+    const sheets: THREE.Mesh[] = [];
+    for (let i = 0; i < SHEETS; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: BLUE,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(sheetGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      sheets.push(mesh);
+      sheetMats.push(mat);
+      scene.add(mesh);
+    }
+
+    // Standing-wave modes n = 1..3 beside the plates (side view plane)
+    const modeMats: THREE.LineBasicMaterial[] = [];
+    const modeLines: THREE.Line[] = [];
+    for (let n = 1; n <= 3; n++) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(129 * 3), 3));
+      const mat = new THREE.LineBasicMaterial({ color: AMBER, transparent: true, opacity: 0.8 - (n - 1) * 0.2 });
+      const line = new THREE.Line(geo, mat);
+      line.visible = false;
+      modeLines.push(line);
+      modeMats.push(mat);
+      scene.add(line);
+    }
+
+    // Force arrows pulling the plates together
+    const makeArrow = (color: number) => {
+      const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 0), 1, color, 0.42, 0.22);
+      const lineMat = arrow.line.material as THREE.LineBasicMaterial;
+      const coneMat = arrow.cone.material as THREE.MeshBasicMaterial;
+      lineMat.transparent = true;
+      coneMat.transparent = true;
+      lineMat.opacity = 0.95;
+      coneMat.opacity = 0.95;
+      return arrow;
+    };
+    const arrowTop = makeArrow(AMBER);
+    const arrowBottom = makeArrow(0xd0b070);
+    scene.add(arrowTop, arrowBottom);
+
+    const grid = new THREE.GridHelper(26, 26, 0x24303e, 0x1a2430);
+    (grid.material as THREE.Material).transparent = true;
+    (grid.material as THREE.Material).opacity = 0.5;
+    scene.add(grid);
+
+    const resize = () => {
+      const w = Math.max(1, mount.clientWidth);
+      const h = Math.max(1, mount.clientHeight);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.setAttribute("aria-hidden", "true");
+    mount.appendChild(renderer.domElement);
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(mount);
+
+    let raf = 0;
+    let last = performance.now();
+    let phase = 0;
+    let lastResetKey = params.current.resetKey;
+
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      const p = params.current;
+      if (p.resetKey !== lastResetKey) {
+        lastResetKey = p.resetKey;
+        phase = 0;
+      }
+      if (p.running) phase += dt * 1.6;
+
+      const vg = visualGap(p.gap);
+      const plate = 8;
+      const thickness = 0.3;
+      const halfGap = vg / 2;
+      const center = 0.5;
+
+      topPlate.scale.set(plate, thickness, plate);
+      topPlate.position.set(0, center + halfGap + thickness / 2, 0);
+      bottomPlate.scale.set(plate, thickness, plate);
+      bottomPlate.position.set(0, center - halfGap - thickness / 2, 0);
+      topEdges.scale.copy(topPlate.scale);
+      topEdges.position.copy(topPlate.position);
+      bottomEdges.scale.copy(bottomPlate.scale);
+      bottomEdges.position.copy(bottomPlate.position);
+
+      // Fluctuation sheets: standing-wave envelope sin(πy/a) with animated intensity
+      for (let i = 0; i < SHEETS; i++) {
+        const y = (i + 1) / (SHEETS + 1);
+        const mesh = sheets[i];
+        mesh.scale.set(plate, plate, 1);
+        mesh.position.set(0, center - halfGap + y * vg, 0);
+        const envelope = Math.sin(Math.PI * y);
+        const wave = 0.5 + 0.5 * Math.sin(phase * 2.2 - y * Math.PI * 2);
+        sheetMats[i].opacity = (0.08 + 0.30 * envelope * wave) * Math.min(1, vg / 3);
+        mesh.rotation.z = Math.sin(phase * 0.7 + y * 4) * 0.02;
+      }
+
+      // Quantized modes nπ/a drawn beside the plates
+      for (let n = 1; n <= 3; n++) {
+        const line = modeLines[n - 1];
+        const pos = line.geometry.getAttribute("position") as THREE.BufferAttribute;
+        const arr = pos.array as Float32Array;
+        line.visible = true;
+        for (let k = 0; k < 129; k++) {
+          const t = k / 128;
+          arr[k * 3] = plate / 2 + 1.2;
+          arr[k * 3 + 1] = center - halfGap + t * vg;
+          arr[k * 3 + 2] = Math.sin(n * Math.PI * t) * (0.6 + 0.15 * Math.sin(phase * 1.8 + n));
+        }
+        pos.needsUpdate = true;
+      }
+
+      // Arrows: relative length from |P| ∝ 1/a⁴ (log-compressed for display)
+      const pressureRel = 1 / Math.pow(vg, 4);
+      const rel = Math.min(1, Math.log10(1 + pressureRel) / 6.5);
+      const len = 0.5 + rel * 3;
+      const x = plate / 2 + 1.8;
+      arrowTop.position.set(x, center + halfGap + thickness / 2 + 0.05, 0);
+      arrowTop.setDirection(new THREE.Vector3(0, -1, 0));
+      arrowTop.setLength(len, 0.42, 0.2);
+      arrowBottom.position.set(x, center - halfGap - thickness / 2 - 0.05, 0);
+      arrowBottom.setDirection(new THREE.Vector3(0, 1, 0));
+      arrowBottom.setLength(len, 0.42, 0.2);
+
+      if (p.running) azimuth += dt * 0.05;
+      camera.position.set(Math.cos(azimuth) * orbitRadius, 6.5, Math.sin(azimuth) * orbitRadius);
+      camera.lookAt(0, 0.5, 0);
+
+      renderer.render(scene, camera);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      renderer.domElement.remove();
+      renderer.dispose();
+      plateGeo.dispose();
+      plateMat.dispose();
+      edgeGeo.dispose();
+      edgeMat.dispose();
+      sheetGeo.dispose();
+      sheetMats.forEach((m) => m.dispose());
+      modeMats.forEach((m) => m.dispose());
+      modeLines.forEach((l) => l.geometry.dispose());
+      grid.dispose();
+    };
+  }, []);
+
+  return <div ref={mountRef} className="h-[440px] w-full overflow-hidden rounded-lg" />;
+}
