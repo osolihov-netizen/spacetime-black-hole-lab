@@ -12,15 +12,15 @@ const NEUTRON_STAR_RADIUS_KM = 12;
 export function BinaryNeutronStarLab() {
   const [params, setParams] = useState(DEFAULTS);
   const [running, setRunning] = useState(false);
-  const sectionRef = useRef<HTMLElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
+    const scene = sceneRef.current;
+    if (!scene) return;
     if (!("IntersectionObserver" in window)) { setRunning(true); return; }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) { setRunning(true); observer.disconnect(); }
-    }, { rootMargin: "0px 0px -8% 0px" });
-    observer.observe(section);
+    }, { rootMargin: "0px 0px -15% 0px" });
+    observer.observe(scene);
     return () => observer.disconnect();
   }, []);
   const m1 = params.mass1 * M_SUN;
@@ -50,7 +50,7 @@ export function BinaryNeutronStarLab() {
   const speedOfLightFraction = orbitalSpeed / C;
 
   return (
-    <section ref={sectionRef} className="space-y-5 border-t border-glass-border pt-8">
+    <section className="space-y-5 border-t border-glass-border pt-8">
       <div>
         <div className="label-caps text-primary">Отдельный сценарий · 09</div>
         <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Слияние двух нейтронных звёзд</h2>
@@ -69,11 +69,13 @@ export function BinaryNeutronStarLab() {
           </Panel>
           <RunControls running={running} onToggle={() => { if (merged) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
+        <div ref={sceneRef}>
         <VisualizationPanel title="Орбитальное сближение" footer="Размеры звёзд и траектория схематические. Уменьшение орбиты до контакта рассчитано по формуле Питерса для круговой двойной системы в ведущем квадрупольном приближении. Сам процесс столкновения и остаток показаны условно, не как гидродинамическая или численная ОТО-симуляция.">
           <PhysicsScene3D variant="neutron-stars" progress={progress} intensity={1.25} />
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
           <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>Начало вдохновения</span><span>{(progress * 100).toFixed(1)}%</span><span>Контакт</span></div>
         </VisualizationPanel>
+        </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ValueCard label="Частота гравитационных волн" value={formatSci(waveFrequency, 4)} unit="Гц" note="Для круговой орбиты частота волн вдвое выше орбитальной." />
