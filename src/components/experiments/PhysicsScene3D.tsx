@@ -79,14 +79,14 @@ export function PhysicsScene3D({
       root.dataset.webgl = "unavailable";
       return;
     }
-    // Render at up to 3840 internal pixels across the viewport. Secondary scenes
-    // are lazy-mounted so only opened experiments consume this GPU budget.
-    const targetPixelRatio = Math.min(4.8, 3840 / initialWidth);
-    renderer.setPixelRatio(Math.min(4.8, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
+    const initialWidth = Math.max(1, root.clientWidth);
+    // Render at up to 3840 internal pixels across the viewport. Cap the scale
+    // factor to avoid excessive GPU memory use on narrow/high-DPI displays.
+    const targetPixelRatio = Math.min(3.5, 3840 / initialWidth);
+    renderer.setPixelRatio(Math.min(3.5, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = true;
-    const initialWidth = Math.max(1, root.clientWidth);
     renderer.setSize(initialWidth, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
