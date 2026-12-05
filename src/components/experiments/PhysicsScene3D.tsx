@@ -413,7 +413,7 @@ export function PhysicsScene3D({
       });
       camera.position.set(0, 7.2, 12.4);
     } else if (variant === "black-hole") {
-      const hole = sphere(1.18, 0x010207, 0.08, 0.8);
+      const hole = new THREE.Mesh(new THREE.SphereGeometry(1.18, isLowMemory ? 64 : 192, isLowMemory ? 48 : 128), new THREE.MeshBasicMaterial({ color: 0x000000 })); scene.add(hole);
       const disk = accretionDisk(1.55, 3.35);
       disk.rotation.x = Math.PI / 2.18;
       const inner = ring(1.52, 0.09, 0xffd18a, 0.95);
@@ -850,7 +850,7 @@ export function PhysicsScene3D({
       camera.position.set(0,4.7,14.2);
     } else if (variant === "galaxy-collision") {
       const count=isLowMemory?1500:5600;
-      const makeGalaxy=(seed:number,tint:number)=>{let state=seed>>>0;const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};const pos=new Float32Array(count*3);for(let i=0;i<count;i++){const arm=i%5,r=Math.pow(rand(),0.62)*3.1,a=arm*Math.PI*2/5+r*1.8+(rand()-0.5)*0.62;pos[i*3]=Math.cos(a)*r;pos[i*3+1]=(rand()-0.5)*0.13*(1+r);pos[i*3+2]=Math.sin(a)*r;}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));const cloud=new THREE.Points(g,new THREE.PointsMaterial({color:tint,size:isLowMemory?0.045:0.036,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false}));const group=new THREE.Group();group.add(cloud);group.userData.basePositions=pos;group.userData.cloud=cloud;scene.add(group);return group;};
+      const makeGalaxy=(seed:number,tint:number)=>{let state=seed>>>0;const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};const pos=new Float32Array(count*3);for(let i=0;i<count;i++){const arm=i%5,r=Math.pow(rand(),0.62)*3.1,a=arm*Math.PI*2/5+r*1.8+(rand()-0.5)*0.62;pos[i*3]=Math.cos(a)*r;pos[i*3+1]=(rand()-0.5)*0.13*(1+r);pos[i*3+2]=Math.sin(a)*r;}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));const cloud=new THREE.Points(g,new THREE.PointsMaterial({color:tint,size:isLowMemory?0.085:0.072,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));const group=new THREE.Group();group.add(cloud);group.userData.basePositions=pos.slice();group.userData.cloud=cloud;scene.add(group);return group;};
       const galaxyA=makeGalaxy(13,0x8bcfff),galaxyB=makeGalaxy(29,0xffbd86),coreA=sphere(0.3,0x9bdcff,0.16,0.12,0x4b9dff),coreB=sphere(0.26,0xffc27d,0.16,0.12,0xff873e);
       const tidalCount=isLowMemory?340:1200,tailPos=new Float32Array(tidalCount*3),tailGeo=new THREE.BufferGeometry();tailGeo.setAttribute("position",new THREE.BufferAttribute(tailPos,3));const tails=new THREE.Points(tailGeo,new THREE.PointsMaterial({color:0xb3cfff,size:0.048,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(tails);
       const shockRings=[ring(1,0.025,0x8edcff,0),ring(1.4,0.02,0xffbd83,0)];shockRings.forEach(r=>r.rotation.x=Math.PI/2);
@@ -898,7 +898,7 @@ export function PhysicsScene3D({
         if(reactionStart<0){for(let i=0;i<4;i++){const p=positions[i]!,v=velocities[i]!;v.x+=(-p.x*0.42+(Math.random()-0.5)*2.8)*dt*heat;v.y+=(-p.y*0.42+(Math.random()-0.5)*2.8)*dt*heat;v.z+=(-p.z*0.42+(Math.random()-0.5)*2.8)*dt*heat;v.multiplyScalar(Math.max(0.94,1-dt*0.22));p.addScaledVector(v,dt);const radius=p.length();if(radius>0.78){p.multiplyScalar(0.78/radius);v.reflect(p.clone().normalize()).multiplyScalar(0.82);}protons[i]!.position.copy(p);protons[i]!.rotation.set(t*(i+1)*0.4,t*(i+2)*0.3,0);}let collision=false;for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)if(positions[i]!.distanceTo(positions[j]!)<0.27)collision=true;if(collision)reactionStart=t;
         }else if(reactionAge>2.6){resetNuclei();}
         const fusion=reactionStart<0?0:THREE.MathUtils.smoothstep(reactionAge,0.18,0.72),burst=reactionStart<0?0:Math.exp(-Math.pow((reactionAge-0.82)/0.48,2));protons.forEach(p=>{if(reactionStart>=0){p.visible=fusion<0.92;p.scale.setScalar(Math.max(0.001,1-fusion));}});helium.scale.setScalar(fusion);helium.rotation.set(t*0.5,t*0.72,t*0.3);(productHalo.material as THREE.MeshBasicMaterial).opacity=0.12+0.5*burst;productHalo.scale.setScalar(1+burst*1.7);flash.scale.setScalar(0.2+burst*3.8);(flash.material as THREE.MeshBasicMaterial).opacity=0.78*burst;const attr=energyGeo.attributes.position as THREE.BufferAttribute;for(let i=0;i<energyCount;i++){const age=Math.max(0,reactionAge-0.68),r=burst*(0.35+((i*0.61803398875)%1)*4.1)+age*0.55;attr.setXYZ(i,energyDirs[i*3]*r,energyDirs[i*3+1]*r,energyDirs[i*3+2]*r);}attr.needsUpdate=true;(energy.material as THREE.PointsMaterial).opacity=0.98*burst;neutrinos.forEach((n,i)=>{const dir=i===0?1:-1;n.position.set(dir*(burst*2.5+Math.max(0,reactionAge-0.7)*1.2),burst*(i?1:-1)*1.8,burst*1.2);(n.material as THREE.MeshBasicMaterial).opacity=burst*0.95;});positrons.forEach((p,i)=>{const dir=i===0?-1:1;p.position.set(dir*(burst*1.8+Math.max(0,reactionAge-0.7)),burst*(i?1:-1)*0.8,-burst*1.4);(p.material as THREE.MeshBasicMaterial).opacity=burst*0.95;});});
-      camera.position.set(0,5.9,12.5);
+      camera.position.set(0,0.35,5.9);
     } else if (variant === "spacetime") {
       const grid = new THREE.Group(); scene.add(grid);
       const size = 12, steps = 44, depthLines: THREE.Line[] = [];
