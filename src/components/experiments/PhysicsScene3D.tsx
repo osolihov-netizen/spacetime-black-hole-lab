@@ -925,10 +925,10 @@ export function PhysicsScene3D({
         for(let i=0;i<plasmaCount;i++){const k=i*3;plasmaVel[k]+=(Math.random()-0.5)*dt*2.6*heat;plasmaVel[k+1]+=(Math.random()-0.5)*dt*2.6*heat;plasmaVel[k+2]+=(Math.random()-0.5)*dt*2.6*heat;plasmaVel[k]*=0.986;plasmaVel[k+1]*=0.986;plasmaVel[k+2]*=0.986;plasmaPos[k]+=plasmaVel[k]*dt;plasmaPos[k+1]+=plasmaVel[k+1]*dt;plasmaPos[k+2]+=plasmaVel[k+2]*dt;const r=Math.hypot(plasmaPos[k],plasmaPos[k+1],plasmaPos[k+2]);if(r>0.82){const f=0.82/r;plasmaPos[k]*=f;plasmaPos[k+1]*=f;plasmaPos[k+2]*=f;plasmaVel[k]*=-0.75;plasmaVel[k+1]*=-0.75;plasmaVel[k+2]*=-0.75;}}
         plasmaGeo.attributes.position.needsUpdate=true;core.rotation.y=-t*0.08;core.scale.setScalar(0.98+0.025*Math.sin(t*1.8));(glow.material as THREE.ShaderMaterial).uniforms.uTime.value=t;star.rotation.y=t*0.025;
         packets.forEach((packet,pi)=>{packet.phaseTime+=dt;const p=packet.positions,v=packet.velocities;
-          if(packet.phase===0){for(let i=0;i<6;i++){const toward=packet.center.clone().sub(p[i]!).multiplyScalar(0.18+0.16*density);v[i]!.addScaledVector(toward,dt*heat);v[i]!.add(randomPoint(1).multiplyScalar(dt*0.72*heat));v[i]!.multiplyScalar(0.992);p[i]!.addScaledVector(v[i]!,dt);const offset=p[i]!.distanceTo(packet.center);if(offset>0.42){const n=p[i]!.clone().sub(packet.center).normalize();p[i]!.copy(packet.center).addScaledVector(n,0.42);v[i]!.reflect(n).multiplyScalar(0.72);}packet.protons[i]!.position.copy(p[i]!);}
-            const collideA=p[0]!.distanceTo(p[1]!)<0.19,collideB=p[2]!.distanceTo(p[3]!)<0.19;if((collideA&&collideB)||packet.phaseTime>2.1){packet.phase=1;packet.phaseTime=0;packet.protons.slice(0,4).forEach(m=>{m.visible=false;});packet.d1.position.copy(p[0]!).add(p[1]!).multiplyScalar(0.5);packet.d2.position.copy(p[2]!).add(p[3]!).multiplyScalar(0.5);packet.d1.scale.setScalar(1);packet.d2.scale.setScalar(1);}}
-          else if(packet.phase===1){const targets=[packet.d1.position,packet.d2.position];for(let j=0;j<2;j++){const idx=4+j,target=targets[j]!,direction=target.clone().sub(p[idx]!).normalize();v[idx]!.addScaledVector(direction,dt*(1.8+heat*0.35));v[idx]!.add(randomPoint(1).multiplyScalar(dt*0.22));v[idx]!.multiplyScalar(0.985);p[idx]!.addScaledVector(v[idx]!,dt);packet.protons[idx]!.position.copy(p[idx]!);if(p[idx]!.distanceTo(target)<0.2)packet.protons[idx]!.visible=false;}packet.d1.position.lerp(packet.center,Math.min(1,dt*0.08));packet.d2.position.lerp(packet.center,Math.min(1,dt*0.08));if(packet.protons[4]!.visible===false&&packet.protons[5]!.visible===false){packet.phase=2;packet.phaseTime=0;packet.he3a.position.copy(packet.d1.position);packet.he3b.position.copy(packet.d2.position);packet.he3a.scale.setScalar(1);packet.he3b.scale.setScalar(1);packet.d1.scale.setScalar(0.001);packet.d2.scale.setScalar(0.001);}}
-          else if(packet.phase===2){packet.he3a.position.lerp(packet.center,dt*0.65);packet.he3b.position.lerp(packet.center,dt*0.65);if(packet.he3a.position.distanceTo(packet.he3b.position)<0.22||packet.phaseTime>1.45){packet.phase=3;packet.phaseTime=0;packet.he4.position.copy(packet.he3a.position).add(packet.he3b.position).multiplyScalar(0.5);packet.he4.scale.setScalar(1);packet.he3a.scale.setScalar(0.001);packet.he3b.scale.setScalar(0.001);}}
+          if(packet.phase===0){for(let i=0;i<6;i++){const toward=packet.center.clone().sub(p[i]!).multiplyScalar(0.18+0.16*density),partner=i<2?(i===0?1:0):(i<4?(i===2?3:2):-1);v[i]!.addScaledVector(toward,dt*heat);if(partner>=0){const pairPull=p[partner]!.clone().sub(p[i]!).multiplyScalar(1.05+0.55*density);v[i]!.addScaledVector(pairPull,dt*heat*1.55);}v[i]!.add(randomPoint(1).multiplyScalar(dt*0.48*heat));v[i]!.multiplyScalar(0.992);p[i]!.addScaledVector(v[i]!,dt);const offset=p[i]!.distanceTo(packet.center);if(offset>0.42){const n=p[i]!.clone().sub(packet.center).normalize();p[i]!.copy(packet.center).addScaledVector(n,0.42);v[i]!.reflect(n).multiplyScalar(0.72);}packet.protons[i]!.position.copy(p[i]!);}
+            const collideA=p[0]!.distanceTo(p[1]!)<0.19,collideB=p[2]!.distanceTo(p[3]!)<0.19;if(collideA&&collideB){packet.phase=1;packet.phaseTime=0;packet.protons.slice(0,4).forEach(m=>{m.visible=false;});packet.d1.position.copy(p[0]!).add(p[1]!).multiplyScalar(0.5);packet.d2.position.copy(p[2]!).add(p[3]!).multiplyScalar(0.5);packet.d1.scale.setScalar(1);packet.d2.scale.setScalar(1);}}
+          else if(packet.phase===1){const targets=[packet.d1.position,packet.d2.position];for(let j=0;j<2;j++){const idx=4+j,target=targets[j]!,direction=target.clone().sub(p[idx]!).normalize();v[idx]!.addScaledVector(direction,dt*(1.8+heat*0.35));v[idx]!.add(randomPoint(1).multiplyScalar(dt*0.22));v[idx]!.multiplyScalar(0.985);p[idx]!.addScaledVector(v[idx]!,dt);packet.protons[idx]!.position.copy(p[idx]!);if(p[idx]!.distanceTo(target)<0.2)packet.protons[idx]!.visible=false;}packet.d1.position.lerp(packet.center,Math.min(1,dt*1.35));packet.d2.position.lerp(packet.center,Math.min(1,dt*1.35));if(packet.protons[4]!.visible===false&&packet.protons[5]!.visible===false){packet.phase=2;packet.phaseTime=0;packet.he3a.position.copy(packet.d1.position);packet.he3b.position.copy(packet.d2.position);packet.he3a.scale.setScalar(1);packet.he3b.scale.setScalar(1);packet.d1.scale.setScalar(0.001);packet.d2.scale.setScalar(0.001);}}
+          else if(packet.phase===2){packet.he3a.position.lerp(packet.center,dt*1.35);packet.he3b.position.lerp(packet.center,dt*1.35);if(packet.he3a.position.distanceTo(packet.he3b.position)<0.22){packet.phase=3;packet.phaseTime=0;packet.he4.position.copy(packet.he3a.position).add(packet.he3b.position).multiplyScalar(0.5);packet.he4.scale.setScalar(1);packet.he3a.scale.setScalar(0.001);packet.he3b.scale.setScalar(0.001);}}
           else if(packet.phase===3){const burst=Math.exp(-Math.pow((packet.phaseTime-0.12)/0.28,2));const base=pi*6;for(let j=0;j<6;j++){const particle=emitted[base+j]!,dir=ejectaDirections[(pi*7+j*11)%ejectaDirections.length]!;particle.position.copy(packet.he4.position).addScaledVector(dir,packet.phaseTime*(j<2?0.95:j%2?1.8:1.25));(particle.material as THREE.MeshBasicMaterial).opacity=(j<2?0.78:0.9)*burst;}if(packet.phaseTime>1.25){for(let j=0;j<6;j++)(emitted[pi*6+j]!.material as THREE.MeshBasicMaterial).opacity=0;spawnPacket(packet);}}
         });
         for(let i=0;i<ejectaCount;i++){const d=ejectaDirections[i]!,q=(t*0.12+i/ejectaCount)%1,r=0.12+q*1.9;ejectaPositions[i*3]=Math.cos(t+i)*0.025+d.x*r;ejectaPositions[i*3+1]=d.y*r;ejectaPositions[i*3+2]=d.z*r;}ejectaGeo.attributes.position.needsUpdate=true;(ejecta.material as THREE.PointsMaterial).opacity=0.12+0.16*(0.5+0.5*Math.sin(t*2.2));
@@ -1072,15 +1072,107 @@ export function PhysicsScene3D({
     }
 
     else if (variant === "spaghettification") {
+      // A complete tidal-disruption sequence: approach, asymmetric stretching,
+      // stream formation, circularisation into the disk, then bipolar outflow.
       const hole=blackHole(1.35);scene.add(hole);
-      const disk=accretionDisk(1.72,3.55);disk.rotation.x=Math.PI/2.25;
-      const starGeometry=new THREE.SphereGeometry(0.62,isLowMemory?48:112,isLowMemory?32:72),starBase=(starGeometry.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
-      const star=new THREE.Mesh(starGeometry,new THREE.MeshPhysicalMaterial({color:0xffcf83,roughness:0.32,metalness:0.04,emissive:0xff8a35,emissiveIntensity:0.72,map:plasmaTexture}));scene.add(star);star.position.set(4.1,0.25,0);
-      const debrisCount=isLowMemory?180:640,debrisPos=new Float32Array(debrisCount*3),debrisPhase=new Float32Array(debrisCount),debrisGeo=new THREE.BufferGeometry();for(let i=0;i<debrisCount;i++)debrisPhase[i]=Math.random()*Math.PI*2;debrisGeo.setAttribute("position",new THREE.BufferAttribute(debrisPos,3));const debris=new THREE.Points(debrisGeo,new THREE.PointsMaterial({color:0xffc17c,size:isLowMemory?0.035:0.027,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(debris);
-      const streamPath=new THREE.CatmullRomCurve3([new THREE.Vector3(4.1,0.25,0),new THREE.Vector3(3.2,0.1,0.1),new THREE.Vector3(2.4,0.02,0.15),new THREE.Vector3(1.6,0,0.05)]),streamLine=makeLine(streamPath.getPoints(120),PALETTE.amber,0.5);scene.add(streamLine);
-      const tidal=ring(3.2,0.018,PALETTE.cyan,0.3);tidal.rotation.x=Math.PI/2.25;point(0xff7b36,38,10).position.set(0,1.6,0);
-      animated.push((t)=>{const progress=THREE.MathUtils.clamp(settings.current.progress,0,1),stretch=1+Math.max(0,settings.current.intensity-1)*0.9+progress*3.2,centerX=4.1-progress*1.65,tidalStrength=THREE.MathUtils.smoothstep(progress,0.05,0.92);const attr=starGeometry.attributes.position as THREE.BufferAttribute;for(let i=0;i<attr.count;i++){const x=starBase[i*3]!,y=starBase[i*3+1]!,z=starBase[i*3+2]!,localStretch=stretch*(1+0.22*tidalStrength*x/0.62),cross=1/Math.sqrt(localStretch);attr.setXYZ(i,x*localStretch,y*cross,z*cross);}attr.needsUpdate=true;starGeometry.computeVertexNormals();star.position.set(centerX,0.25+Math.sin(t*0.8)*0.035,Math.sin(progress*Math.PI)*0.2);star.rotation.z=0.045*Math.sin(t*0.45)+progress*0.06;(disk.material as THREE.ShaderMaterial).uniforms.uTime.value=t;disk.rotation.z=t*0.08;hole.rotation.y=t*0.04;(debris.material as THREE.PointsMaterial).opacity=0.08+tidalStrength*0.88;for(let i=0;i<debrisCount;i++){const q=i/debrisCount,phase=debrisPhase[i]!,tail=tidalStrength*q*2.15;debrisPos[i*3]=centerX-0.35-tail;debrisPos[i*3+1]=0.25+Math.sin(phase+t*1.7)*0.035+Math.sin(q*8+t)*0.025;debrisPos[i*3+2]=Math.cos(phase+t*1.25)*0.09*(0.2+q)+Math.sin(q*13+phase)*0.025;}debrisGeo.attributes.position.needsUpdate=true;(streamLine.material as THREE.LineBasicMaterial).opacity=0.42+tidalStrength*0.5;});
-      camera.position.set(0,5.6,12.4);
+      const disk=accretionDisk(1.72,3.65);disk.rotation.x=Math.PI/2.25;
+      const starGeometry=new THREE.SphereGeometry(0.62,isLowMemory?48:112,isLowMemory?32:72);
+      const starBase=(starGeometry.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
+      const starMaterial=new THREE.MeshPhysicalMaterial({color:0xffcf83,roughness:0.32,metalness:0.04,emissive:0xff8a35,emissiveIntensity:0.9,map:plasmaTexture,transparent:true,opacity:1});
+      const star=new THREE.Mesh(starGeometry,starMaterial);scene.add(star);
+      const debrisCount=isLowMemory?220:760,debrisPos=new Float32Array(debrisCount*3),debrisPhase=new Float32Array(debrisCount),debrisGeo=new THREE.BufferGeometry();
+      for(let i=0;i<debrisCount;i++)debrisPhase[i]=Math.random()*Math.PI*2;
+      debrisGeo.setAttribute("position",new THREE.BufferAttribute(debrisPos,3));
+      const debrisMaterial=new THREE.PointsMaterial({color:0xffc17c,size:isLowMemory?0.04:0.032,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+      const debris=new THREE.Points(debrisGeo,debrisMaterial);scene.add(debris);
+      const streamCount=100,streamPositions=new Float32Array(streamCount*3),streamGeometry=new THREE.BufferGeometry();
+      streamGeometry.setAttribute("position",new THREE.BufferAttribute(streamPositions,3));
+      const streamLine=new THREE.Line(streamGeometry,new THREE.LineBasicMaterial({color:0xffb56d,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+      streamLine.frustumCulled=false;scene.add(streamLine);
+      const jetMaterial=()=>new THREE.ShaderMaterial({
+        uniforms:{uTime:{value:0},uPower:{value:0}},
+        transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false,
+        vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+        fragmentShader:"uniform float uTime;uniform float uPower;varying vec2 vUv;void main(){float bands=.5+.5*sin(vUv.y*58.0-uTime*7.0+sin(vUv.y*17.0+uTime*2.0)*2.0);float core=pow(1.0-abs(vUv.x-.5)*2.0,2.0);float alpha=(.08+.3*bands)*core*smoothstep(0.0,.12,vUv.y)*uPower;vec3 c=mix(vec3(.18,.48,1.0),vec3(1.0,.82,.62),core*.8);gl_FragColor=vec4(c,alpha);}"
+      });
+      const jetTop=new THREE.Mesh(new THREE.ConeGeometry(0.27,4.8,36,24,true),jetMaterial());
+      const jetBottom=new THREE.Mesh(new THREE.ConeGeometry(0.27,4.8,36,24,true),jetMaterial());
+      jetTop.renderOrder=6;jetBottom.renderOrder=6;jetBottom.rotation.z=Math.PI;scene.add(jetTop,jetBottom);
+      const jetCount=isLowMemory?72:180,jetPositions=new Float32Array(jetCount*3),jetQ=new Float32Array(jetCount),jetPhi=new Float32Array(jetCount),jetSide=new Float32Array(jetCount),jetGeo=new THREE.BufferGeometry();
+      for(let i=0;i<jetCount;i++){jetQ[i]=Math.random();jetPhi[i]=Math.random()*Math.PI*2;jetSide[i]=i%2?1:-1;}
+      jetGeo.setAttribute("position",new THREE.BufferAttribute(jetPositions,3));
+      const jetParticlesMaterial=new THREE.PointsMaterial({color:0x9bcfff,size:isLowMemory?0.055:0.045,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+      const jetParticles=new THREE.Points(jetGeo,jetParticlesMaterial);jetParticles.frustumCulled=false;scene.add(jetParticles);
+      const tidal=ring(3.2,0.014,0xffb46e,0.2);tidal.rotation.x=Math.PI/2.25;
+      const accretionLight=point(0xff7b36,48,12);accretionLight.position.set(0,1.4,0);
+      const jetLight=point(0x6caeff,0,16);jetLight.position.set(0,2.2,0);
+      animated.push((t)=>{
+        const progress=THREE.MathUtils.clamp(settings.current.progress,0,1);
+        const intensity=THREE.MathUtils.clamp(settings.current.intensity,0.5,2.5);
+        const tidalStrength=THREE.MathUtils.smoothstep(progress,0.08,0.9);
+        const stretch=1+tidalStrength*(2.8+intensity*0.55);
+        const centerX=6.0-progress*4.0;
+        const attr=starGeometry.attributes.position as THREE.BufferAttribute;
+        for(let i=0;i<attr.count;i++){
+          const x=starBase[i*3]!,y=starBase[i*3+1]!,z=starBase[i*3+2]!;
+          const localStretch=stretch*(1+0.2*tidalStrength*x/0.62);
+          const pulledX=x*localStretch-tidalStrength*x*x*1.15;
+          const cross=1/Math.sqrt(localStretch);
+          attr.setXYZ(i,pulledX,y*cross,z*cross);
+        }
+        attr.needsUpdate=true;starGeometry.computeVertexNormals();
+        star.position.set(centerX,0.18+Math.sin(t*0.9)*0.025,Math.sin(progress*Math.PI)*0.16);
+        star.rotation.set(0.035*Math.sin(t*0.45),t*0.018,0.045*Math.sin(t*0.3));
+        starMaterial.opacity=1-THREE.MathUtils.smoothstep(progress,0.78,1)*0.94;
+        starMaterial.emissiveIntensity=0.72+tidalStrength*0.8;
+        (disk.material as THREE.ShaderMaterial).uniforms.uTime.value=t;
+        disk.rotation.z=t*0.12;
+        hole.rotation.y=t*0.035;
+        (debris.material as THREE.PointsMaterial).opacity=0.08+tidalStrength*0.9;
+        for(let i=0;i<debrisCount;i++){
+          const q=i/debrisCount,phase=debrisPhase[i]!,yJitter=Math.sin(phase+t*1.8)*0.045;
+          if(q<0.72){
+            const u=q/0.72;
+            debrisPos[i*3]=centerX-(centerX-2.05)*u;
+            debrisPos[i*3+1]=0.18+yJitter+Math.sin(u*7+t)*0.025;
+            debrisPos[i*3+2]=Math.sin(phase+t*1.25)*0.12*(0.25+u);
+          }else{
+            const u=(q-0.72)/0.28,angle=phase+t*(0.65+0.35*intensity)+u*2.4,radius=2.05+u*0.9;
+            debrisPos[i*3]=Math.cos(angle)*radius;
+            debrisPos[i*3+1]=yJitter*(1+u*2);
+            debrisPos[i*3+2]=Math.sin(angle)*radius;
+          }
+        }
+        debrisGeo.attributes.position.needsUpdate=true;
+        for(let i=0;i<streamCount;i++){
+          const u=i/(streamCount-1);
+          if(u<0.72){const q=u/0.72;streamPositions[i*3]=centerX-(centerX-2.05)*q;streamPositions[i*3+1]=0.18+Math.sin(q*7+t*1.4)*0.055;streamPositions[i*3+2]=Math.sin(q*7+t*1.4)*0.11;}
+          else{const q=(u-0.72)/0.28,angle=t*0.65+q*2.4,radius=2.05+q*0.9;streamPositions[i*3]=Math.cos(angle)*radius;streamPositions[i*3+1]=0.05+q*0.08;streamPositions[i*3+2]=Math.sin(angle)*radius;}
+        }
+        streamGeometry.attributes.position.needsUpdate=true;
+        (streamLine.material as THREE.LineBasicMaterial).opacity=0.18+tidalStrength*0.78;
+        const jetPower=THREE.MathUtils.smoothstep(progress,0.68,0.92)*THREE.MathUtils.clamp(intensity/1.5,0.55,1.55);
+        [jetTop,jetBottom].forEach((jet,i)=>{
+          const material=jet.material as THREE.ShaderMaterial;
+          material.uniforms.uTime.value=t;material.uniforms.uPower.value=jetPower;
+          jet.scale.set(1,jetPower,1);
+          jet.position.set(0,(i===0?1:-1)*(1.35+2.4*jetPower),0);
+          jet.visible=jetPower>0.015;
+        });
+        for(let i=0;i<jetCount;i++){
+          const q=(jetQ[i]!+t*0.2)%1,angle=jetPhi[i]!+t*2.2,side=jetSide[i]!;
+          const radius=0.035+q*0.22;
+          jetPositions[i*3]=Math.cos(angle)*radius;
+          jetPositions[i*3+1]=side*(1.42+q*4.55*jetPower);
+          jetPositions[i*3+2]=Math.sin(angle)*radius;
+        }
+        jetGeo.attributes.position.needsUpdate=true;
+        jetParticlesMaterial.opacity=jetPower>0.01?0.85:0;
+        jetLight.intensity=jetPower*24;
+        accretionLight.intensity=34+tidalStrength*22;
+        tidal.material.opacity=0.12+tidalStrength*0.32;
+      });
+      camera.position.set(0,5.2,13.2);
     }
 
     let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
