@@ -21,7 +21,6 @@ export function StellarSpaghettificationLab() {
   const tidalAcceleration = tidalAccelerationAcrossStar(blackHoleMass, starRadius, distance);
   const disruptsOutsideHorizon = tidalRadius > schwarzschild;
   const { time, reset } = useExperimentTime(running, 0.025, `${params.blackHoleMass}:${params.distanceInTidalRadii}`);
-  const phase = time * 2.1;
   const stretch = 1 + Math.min(3.2, Math.max(0, ratio - 0.12) * 0.52);
   const visibleStretch = disruptsOutsideHorizon ? stretch : 1;
   const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => ({ ...current, ...value }));
