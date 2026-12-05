@@ -7,19 +7,19 @@ export default defineConfig({
     base: "/spacetime-black-hole-lab/",
   },
   tanstackStart: {
-    // Generate the static route HTML using TanStack's own prerenderer.
-    // Its preview server requires the regular Start server bundle.
-    prerender: {
+    // GitHub Pages is static hosting: ship a client-rendered app shell instead
+    // of asking the Nitro preview server to SSR every route during the build.
+    spa: {
       enabled: true,
-      crawlLinks: true,
-      failOnError: true,
-      retryCount: 0,
-      concurrency: 2,
+      prerender: {
+        outputPath: "/index.html",
+        crawlLinks: false,
+        retryCount: 0,
+      },
     },
   },
   nitro: {
-    // Build a compatible server bundle for TanStack's prerender preview.
-    // GitHub Pages receives only the generated static files in .output/public.
-    preset: "node-server",
+    // Emit static files for GitHub Pages; no long-running Node server is deployed.
+    preset: "github-pages",
   },
 });
