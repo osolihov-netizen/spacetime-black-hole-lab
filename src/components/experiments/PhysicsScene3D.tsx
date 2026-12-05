@@ -153,7 +153,8 @@ export function PhysicsScene3D({
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
     starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: false, sizeAttenuation: true, depthTest: false, depthWrite: false, fog: false }));\n    stars.renderOrder = -1000; // Draw the dim starfield first, so opaque foreground objects always cover it.
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: false, sizeAttenuation: true, depthTest: false, depthWrite: false, fog: false }));
+    stars.renderOrder = -1000; // Draw the dim starfield first, so opaque foreground objects always cover it.
     stars.visible = !overviewRaymarch; // Ray-marched scenes already contain their own sky; this shell would otherwise render in front of it.
     scene.add(stars);
 
