@@ -16,6 +16,16 @@ import { Route as GravityLabRouteImport } from './routes/gravity-lab'
 import { Route as QuantumVacuumRouteImport } from './routes/quantum-vacuum'
 import { Route as RelativityRouteImport } from './routes/relativity'
 import { Route as GeneralRelativityRouteImport } from './routes/general-relativity'
+import { Route as PulsarRouteImport } from './routes/pulsar'
+import { Route as BlackHoleMergerRouteImport } from './routes/black-hole-merger'
+import { Route as SupernovaRouteImport } from './routes/supernova'
+import { Route as RelativisticJetsRouteImport } from './routes/relativistic-jets'
+import { Route as GravitationalLensingRouteImport } from './routes/gravitational-lensing'
+import { Route as GalaxyCollisionRouteImport } from './routes/galaxy-collision'
+import { Route as GravitationalWavesRouteImport } from './routes/gravitational-waves'
+import { Route as MagneticFieldsRouteImport } from './routes/magnetic-fields'
+import { Route as SpectroscopyRouteImport } from './routes/spectroscopy'
+import { Route as StellarFusionRouteImport } from './routes/stellar-fusion'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +62,56 @@ const GeneralRelativityRoute = GeneralRelativityRouteImport.update({
   path: '/general-relativity',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PulsarRoute = PulsarRouteImport.update({
+  id: '/pulsar',
+  path: '/pulsar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlackHoleMergerRoute = BlackHoleMergerRouteImport.update({
+  id: '/black-hole-merger',
+  path: '/black-hole-merger',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupernovaRoute = SupernovaRouteImport.update({
+  id: '/supernova',
+  path: '/supernova',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RelativisticJetsRoute = RelativisticJetsRouteImport.update({
+  id: '/relativistic-jets',
+  path: '/relativistic-jets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GravitationalLensingRoute = GravitationalLensingRouteImport.update({
+  id: '/gravitational-lensing',
+  path: '/gravitational-lensing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GalaxyCollisionRoute = GalaxyCollisionRouteImport.update({
+  id: '/galaxy-collision',
+  path: '/galaxy-collision',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GravitationalWavesRoute = GravitationalWavesRouteImport.update({
+  id: '/gravitational-waves',
+  path: '/gravitational-waves',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MagneticFieldsRoute = MagneticFieldsRouteImport.update({
+  id: '/magnetic-fields',
+  path: '/magnetic-fields',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpectroscopyRoute = SpectroscopyRouteImport.update({
+  id: '/spectroscopy',
+  path: '/spectroscopy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StellarFusionRoute = StellarFusionRouteImport.update({
+  id: '/stellar-fusion',
+  path: '/stellar-fusion',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -61,6 +121,16 @@ export interface FileRoutesByFullPath {
   '/quantum-vacuum': typeof QuantumVacuumRoute
   '/relativity': typeof RelativityRoute
   '/general-relativity': typeof GeneralRelativityRoute
+  '/pulsar': typeof PulsarRoute
+  '/black-hole-merger': typeof BlackHoleMergerRoute
+  '/supernova': typeof SupernovaRoute
+  '/relativistic-jets': typeof RelativisticJetsRoute
+  '/gravitational-lensing': typeof GravitationalLensingRoute
+  '/galaxy-collision': typeof GalaxyCollisionRoute
+  '/gravitational-waves': typeof GravitationalWavesRoute
+  '/magnetic-fields': typeof MagneticFieldsRoute
+  '/spectroscopy': typeof SpectroscopyRoute
+  '/stellar-fusion': typeof StellarFusionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +140,16 @@ export interface FileRoutesByTo {
   '/quantum-vacuum': typeof QuantumVacuumRoute
   '/relativity': typeof RelativityRoute
   '/general-relativity': typeof GeneralRelativityRoute
+  '/pulsar': typeof PulsarRoute
+  '/black-hole-merger': typeof BlackHoleMergerRoute
+  '/supernova': typeof SupernovaRoute
+  '/relativistic-jets': typeof RelativisticJetsRoute
+  '/gravitational-lensing': typeof GravitationalLensingRoute
+  '/galaxy-collision': typeof GalaxyCollisionRoute
+  '/gravitational-waves': typeof GravitationalWavesRoute
+  '/magnetic-fields': typeof MagneticFieldsRoute
+  '/spectroscopy': typeof SpectroscopyRoute
+  '/stellar-fusion': typeof StellarFusionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,6 +160,16 @@ export interface FileRoutesById {
   '/quantum-vacuum': typeof QuantumVacuumRoute
   '/relativity': typeof RelativityRoute
   '/general-relativity': typeof GeneralRelativityRoute
+  '/pulsar': typeof PulsarRoute
+  '/black-hole-merger': typeof BlackHoleMergerRoute
+  '/supernova': typeof SupernovaRoute
+  '/relativistic-jets': typeof RelativisticJetsRoute
+  '/gravitational-lensing': typeof GravitationalLensingRoute
+  '/galaxy-collision': typeof GalaxyCollisionRoute
+  '/gravitational-waves': typeof GravitationalWavesRoute
+  '/magnetic-fields': typeof MagneticFieldsRoute
+  '/spectroscopy': typeof SpectroscopyRoute
+  '/stellar-fusion': typeof StellarFusionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +181,16 @@ export interface FileRouteTypes {
     | '/quantum-vacuum'
     | '/relativity'
     | '/general-relativity'
+    | '/pulsar'
+    | '/black-hole-merger'
+    | '/supernova'
+    | '/relativistic-jets'
+    | '/gravitational-lensing'
+    | '/galaxy-collision'
+    | '/gravitational-waves'
+    | '/magnetic-fields'
+    | '/spectroscopy'
+    | '/stellar-fusion'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -99,6 +199,17 @@ export interface FileRouteTypes {
     | '/gravity-lab'
     | '/quantum-vacuum'
     | '/relativity'
+    | '/general-relativity'
+    | '/pulsar'
+    | '/black-hole-merger'
+    | '/supernova'
+    | '/relativistic-jets'
+    | '/gravitational-lensing'
+    | '/galaxy-collision'
+    | '/gravitational-waves'
+    | '/magnetic-fields'
+    | '/spectroscopy'
+    | '/stellar-fusion'
   id:
     | '__root__'
     | '/'
@@ -107,6 +218,17 @@ export interface FileRouteTypes {
     | '/gravity-lab'
     | '/quantum-vacuum'
     | '/relativity'
+    | '/general-relativity'
+    | '/pulsar'
+    | '/black-hole-merger'
+    | '/supernova'
+    | '/relativistic-jets'
+    | '/gravitational-lensing'
+    | '/galaxy-collision'
+    | '/gravitational-waves'
+    | '/magnetic-fields'
+    | '/spectroscopy'
+    | '/stellar-fusion'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,57 +239,137 @@ export interface RootRouteChildren {
   QuantumVacuumRoute: typeof QuantumVacuumRoute
   RelativityRoute: typeof RelativityRoute
   GeneralRelativityRoute: typeof GeneralRelativityRoute
+  PulsarRoute: typeof PulsarRoute
+  BlackHoleMergerRoute: typeof BlackHoleMergerRoute
+  SupernovaRoute: typeof SupernovaRoute
+  RelativisticJetsRoute: typeof RelativisticJetsRoute
+  GravitationalLensingRoute: typeof GravitationalLensingRoute
+  GalaxyCollisionRoute: typeof GalaxyCollisionRoute
+  GravitationalWavesRoute: typeof GravitationalWavesRoute
+  MagneticFieldsRoute: typeof MagneticFieldsRoute
+  SpectroscopyRoute: typeof SpectroscopyRoute
+  StellarFusionRoute: typeof StellarFusionRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
+    '/' : {
       id: '/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/black-holes': {
+    '/black-holes' : {
       id: '/black-holes'
       path: '/black-holes'
       fullPath: '/black-holes'
       preLoaderRoute: typeof BlackHolesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/experiments': {
+    '/experiments' : {
       id: '/experiments'
       path: '/experiments'
       fullPath: '/experiments'
       preLoaderRoute: typeof ExperimentsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gravity-lab': {
+    '/gravity-lab' : {
       id: '/gravity-lab'
       path: '/gravity-lab'
       fullPath: '/gravity-lab'
       preLoaderRoute: typeof GravityLabRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/quantum-vacuum': {
+    '/quantum-vacuum' : {
       id: '/quantum-vacuum'
       path: '/quantum-vacuum'
       fullPath: '/quantum-vacuum'
       preLoaderRoute: typeof QuantumVacuumRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/relativity': {
+    '/relativity' : {
       id: '/relativity'
       path: '/relativity'
       fullPath: '/relativity'
       preLoaderRoute: typeof RelativityRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/general-relativity': {
+    '/general-relativity' : {
       id: '/general-relativity'
       path: '/general-relativity'
       fullPath: '/general-relativity'
       preLoaderRoute: typeof GeneralRelativityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pulsar' : {
+      id: '/pulsar'
+      path: '/pulsar'
+      fullPath: '/pulsar'
+      preLoaderRoute: typeof PulsarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/black-hole-merger' : {
+      id: '/black-hole-merger'
+      path: '/black-hole-merger'
+      fullPath: '/black-hole-merger'
+      preLoaderRoute: typeof BlackHoleMergerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/supernova' : {
+      id: '/supernova'
+      path: '/supernova'
+      fullPath: '/supernova'
+      preLoaderRoute: typeof SupernovaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relativistic-jets' : {
+      id: '/relativistic-jets'
+      path: '/relativistic-jets'
+      fullPath: '/relativistic-jets'
+      preLoaderRoute: typeof RelativisticJetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gravitational-lensing' : {
+      id: '/gravitational-lensing'
+      path: '/gravitational-lensing'
+      fullPath: '/gravitational-lensing'
+      preLoaderRoute: typeof GravitationalLensingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/galaxy-collision' : {
+      id: '/galaxy-collision'
+      path: '/galaxy-collision'
+      fullPath: '/galaxy-collision'
+      preLoaderRoute: typeof GalaxyCollisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gravitational-waves' : {
+      id: '/gravitational-waves'
+      path: '/gravitational-waves'
+      fullPath: '/gravitational-waves'
+      preLoaderRoute: typeof GravitationalWavesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/magnetic-fields' : {
+      id: '/magnetic-fields'
+      path: '/magnetic-fields'
+      fullPath: '/magnetic-fields'
+      preLoaderRoute: typeof MagneticFieldsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/spectroscopy' : {
+      id: '/spectroscopy'
+      path: '/spectroscopy'
+      fullPath: '/spectroscopy'
+      preLoaderRoute: typeof SpectroscopyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stellar-fusion' : {
+      id: '/stellar-fusion'
+      path: '/stellar-fusion'
+      fullPath: '/stellar-fusion'
+      preLoaderRoute: typeof StellarFusionRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -181,6 +383,16 @@ const rootRouteChildren: RootRouteChildren = {
   QuantumVacuumRoute: QuantumVacuumRoute,
   RelativityRoute: RelativityRoute,
   GeneralRelativityRoute: GeneralRelativityRoute,
+  PulsarRoute: PulsarRoute,
+  BlackHoleMergerRoute: BlackHoleMergerRoute,
+  SupernovaRoute: SupernovaRoute,
+  RelativisticJetsRoute: RelativisticJetsRoute,
+  GravitationalLensingRoute: GravitationalLensingRoute,
+  GalaxyCollisionRoute: GalaxyCollisionRoute,
+  GravitationalWavesRoute: GravitationalWavesRoute,
+  MagneticFieldsRoute: MagneticFieldsRoute,
+  SpectroscopyRoute: SpectroscopyRoute,
+  StellarFusionRoute: StellarFusionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
