@@ -67,10 +67,11 @@ export function PhysicsScene3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = true;
     renderer.setSize(root.clientWidth, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.12;
     root.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -82,7 +83,10 @@ export function PhysicsScene3D({
     const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
     key.position.set(5, 9, 7);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far = 40;
+    key.shadow.bias = -0.00008;
     scene.add(key);
     const rim = new THREE.PointLight(PALETTE.cyan, 30, 24, 2);
     rim.position.set(-5, 3, -3);
@@ -92,7 +96,7 @@ export function PhysicsScene3D({
     scene.add(warm);
 
     // Deep-field stars, distributed in a spherical shell around the experiment.
-    const starCount = 1800;
+    const starCount = 3200;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -110,18 +114,56 @@ export function PhysicsScene3D({
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
     starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.075, vertexColors: true, transparent: true, opacity: 0.92, sizeAttenuation: true }));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.96, sizeAttenuation: true, depthWrite: false }));
     scene.add(stars);
 
     const animated: Array<(t: number) => void> = [];
+    // Procedural bloom texture: adds a soft optical halo without a post-processing dependency.
+    const glowCanvas = document.createElement("canvas");
+    glowCanvas.width = glowCanvas.height = 128;
+    const glowContext = glowCanvas.getContext("2d");
+    if (glowContext) {
+      const gradient = glowContext.createRadialGradient(64, 64, 2, 64, 64, 64);
+      gradient.addColorStop(0, "rgba(255,255,255,0.9)");
+      gradient.addColorStop(0.12, "rgba(180,225,255,0.42)");
+      gradient.addColorStop(0.38, "rgba(90,160,255,0.12)");
+      gradient.addColorStop(1, "rgba(30,80,180,0)");
+      glowContext.fillStyle = gradient;
+      glowContext.fillRect(0, 0, 128, 128);
+    }
+    const glowTexture = new THREE.CanvasTexture(glowCanvas);
+    glowTexture.colorSpace = THREE.SRGBColorSpace;
+
     const sphere = (radius: number, color: number, roughness = 0.3, metalness = 0.15, emissive = 0x000000) => {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 64, 48),
-        new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: 1.25 })
-      );
+      const material = new THREE.MeshPhysicalMaterial({
+        color, roughness, metalness, emissive,
+        emissiveIntensity: emissive === 0x000000 ? 0 : 1.65,
+        clearcoat: 0.72, clearcoatRoughness: 0.2,
+        sheen: 0.18, sheenRoughness: 0.42,
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 96, 64), material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
+
+      // A thin Fresnel atmosphere makes luminous bodies read as spherical plasma, not plastic balls.
+      if (emissive !== 0x000000) {
+        const atmosphere = new THREE.Mesh(
+          new THREE.SphereGeometry(radius * 1.045, 64, 48),
+          new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+            vertexShader: `varying vec3 vNormal; varying vec3 vView; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+            fragmentShader: `varying vec3 vNormal; varying vec3 vView; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),2.2); gl_FragColor=vec4(vec3(0.24,0.58,1.0),rim*0.34); }`,
+          })
+        );
+        mesh.add(atmosphere);
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexture, color, transparent: true, opacity: 0.28,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }));
+        glow.scale.set(radius * 5.2, radius * 5.2, 1);
+        mesh.add(glow);
+      }
       return mesh;
     };
     const ring = (radius: number, tube: number, color: number, opacity = 0.8) => {
@@ -138,12 +180,41 @@ export function PhysicsScene3D({
       return light;
     };
 
+    // Thin, turbulent accretion disc with a hot inner edge and cooler outer flow.
+    const accretionDisk = (innerRadius: number, outerRadius: number) => {
+      const material = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uInner: { value: innerRadius }, uOuter: { value: outerRadius } },
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `varying vec3 vLocal; void main(){ vLocal=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `
+          uniform float uTime; uniform float uInner; uniform float uOuter; varying vec3 vLocal;
+          void main(){
+            float r=length(vLocal.xy);
+            float angle=atan(vLocal.y,vLocal.x);
+            float edge=smoothstep(uInner,uInner+0.16,r)*(1.0-smoothstep(uOuter-0.42,uOuter,r));
+            float turbulence=0.5+0.5*sin(angle*31.0-r*13.0-uTime*2.8+sin(angle*9.0+uTime)*1.4);
+            float filaments=0.5+0.5*sin(angle*73.0+r*21.0-uTime*4.1);
+            float heat=1.0-smoothstep(uInner,uOuter,r);
+            vec3 innerColor=vec3(1.0,0.91,0.69);
+            vec3 midColor=vec3(1.0,0.31,0.075);
+            vec3 outerColor=vec3(0.18,0.48,1.0);
+            vec3 color=mix(midColor,outerColor,smoothstep(uInner+0.35,uOuter,r));
+            color=mix(color,innerColor,heat*0.78);
+            float alpha=edge*(0.23+0.42*turbulence+0.22*filaments);
+            gl_FragColor=vec4(color*(0.8+0.65*turbulence),alpha);
+          }`
+      });
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(innerRadius, outerRadius, 320, 48), material);
+      mesh.userData.shaderMaterial = material;
+      scene.add(mesh);
+      return mesh;
+    };
+
     if (variant === "black-hole") {
       const hole = sphere(1.18, 0x010207, 0.08, 0.8);
-      const diskMaterial = new THREE.MeshPhysicalMaterial({ color: 0xff8b42, emissive: 0xb43d12, emissiveIntensity: 1.9, metalness: 0.22, roughness: 0.25, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-      const disk = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.62, 32, 220), diskMaterial);
+      const disk = accretionDisk(1.55, 3.35);
       disk.rotation.x = Math.PI / 2.18;
-      scene.add(disk);
       const inner = ring(1.52, 0.09, 0xffd18a, 0.95);
       inner.rotation.x = Math.PI / 2.18;
       const outer = ring(3.15, 0.025, PALETTE.cyan, 0.42);
@@ -151,7 +222,7 @@ export function PhysicsScene3D({
       const halo = ring(1.32, 0.045, 0xffa65b, 0.8);
       halo.rotation.x = Math.PI / 2.18;
       point(0xff7c37, 42, 9).position.set(0, 1.4, 0);
-      animated.push((t) => { const gain = Math.max(0.35, settings.current.intensity); disk.rotation.z = (t + settings.current.progress * 8) * 0.16 * gain; diskMaterial.emissiveIntensity = 1.2 + gain * 0.8; inner.rotation.z = -t * 0.24 * gain; outer.rotation.z = t * 0.035; halo.rotation.z = -t * 0.12; hole.rotation.y = t * 0.05; });
+      animated.push((t) => { const gain = Math.max(0.35, settings.current.intensity); disk.rotation.z = (t + settings.current.progress * 8) * 0.16 * gain; (disk.material as THREE.ShaderMaterial).uniforms.uTime.value = t * gain; inner.rotation.z = -t * 0.24 * gain; outer.rotation.z = t * 0.035; halo.rotation.z = -t * 0.12; hole.rotation.y = t * 0.05; });
       camera.position.set(0, 6.7, 12.4);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
@@ -247,8 +318,8 @@ export function PhysicsScene3D({
 
     else if (variant === "spaghettification") {
       const hole = sphere(1.35, 0x010208, 0.08, 0.85);
-      const disk = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.52, 28, 180), new THREE.MeshStandardMaterial({ color: 0xff8a42, emissive: 0x9b2d12, emissiveIntensity: 1.8, metalness: 0.18, roughness: 0.28, side: THREE.DoubleSide }));
-      disk.rotation.x = Math.PI / 2.25; scene.add(disk);
+      const disk = accretionDisk(1.72, 3.55);
+      disk.rotation.x = Math.PI / 2.25;
       const star = sphere(0.62, 0xffcf83, 0.22, 0.12, 0xff8a35);
       star.position.set(4.1, 0.25, 0);
       const stream = new THREE.CatmullRomCurve3([new THREE.Vector3(4.1, 0.25, 0), new THREE.Vector3(3.2, 0.1, 0.1), new THREE.Vector3(2.4, 0.02, 0.15), new THREE.Vector3(1.6, 0, 0.05)]);
@@ -261,6 +332,7 @@ export function PhysicsScene3D({
         star.rotation.z = Math.sin(t * 0.45) * 0.05;
         star.position.x = 4.1 - (stretch - 1) * 0.35;
         disk.rotation.z = t * 0.08;
+        (disk.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
         hole.rotation.y = t * 0.04;
       });
       camera.position.set(0, 5.6, 12.4);
@@ -313,6 +385,7 @@ export function PhysicsScene3D({
         }
       });
       renderer.dispose();
+      glowTexture.dispose();
       renderer.domElement.remove();
     };
   }, [variant, height]);
