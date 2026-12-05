@@ -1,13 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
-import { SimViewport } from "@/components/sim/SimViewport";
-import { Telemetry } from "@/components/sim/Telemetry";
-import { ControlPanel } from "@/components/sim/ControlPanel";
+import { OrbitalMotionLab } from "@/components/experiments/OrbitalMotionLab";
 import { FormulaPanel } from "@/components/lab/ExperimentUI";
 
 const MODULES = [
   { to: "/gravity-lab", index: "02", title: "Гравитационная лаборатория", description: "Сила Ньютона и движение двух масс вокруг центра масс." },
-  { to: "/black-holes", index: "03", title: "Чёрные дыры", description: "Горизонт Керра, ISCO и оценки хокинговского испарения." },
+  { to: "/black-holes", index: "03", title: "Орбитальное движение", description: "Два тела, общий центр масс, закон тяготения, скорости и энергия орбит." },
   { to: "/quantum-vacuum", index: "04", title: "Квантовый вакуум", description: "Притяжение идеальных пластин вследствие эффекта Казимира." },
   { to: "/relativity", index: "05", title: "Специальная теория относительности", description: "Часы, длина и энергия тела при скорости ниже c." },
   { to: "/general-relativity", index: "07", title: "Общая теория относительности", description: "Искривление пространства-времени, гравитационное замедление часов и отклонение света." },
@@ -18,10 +16,10 @@ const MODULES = [
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "SPACETIME LAB — интерактивная лаборатория чёрных дыр" },
-      { name: "description", content: "Живая симуляция чёрной дыры и интерактивные опыты по гравитации, квантовому вакууму и относительности." },
+      { title: "SPACETIME LAB — интерактивная лаборатория орбитального движения" },
+      { name: "description", content: "Интерактивная модель орбитального движения и эксперименты по гравитации, квантовому вакууму и относительности." },
       { property: "og:title", content: "SPACETIME LAB" },
-      { property: "og:description", content: "Живая симуляция чёрной дыры и научные эксперименты с реальными расчётами." },
+      { property: "og:description", content: "Живая модель орбитального движения и научные эксперименты с расчётами в СИ." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -32,19 +30,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   return (
     <>
-      <section className="relative lg:h-[calc(100svh-3.5rem)] lg:min-h-[640px]">
-        <div className="relative h-[62svh] min-h-[380px] lg:absolute lg:inset-0 lg:h-auto">
-          <SimViewport />
-          <div className="pointer-events-none absolute left-6 top-6">
-            <div className="label-caps text-primary">Объект 01 · Вращающаяся чёрная дыра (упрощённая модель)</div>
-            <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight">Визуализатор горизонта событий</h1>
-          </div>
-        </div>
-        <div className="grid gap-3 p-4 lg:contents">
-          <Telemetry className="lg:absolute lg:right-6 lg:top-6 lg:w-72" />
-          <ControlPanel className="lg:absolute lg:bottom-6 lg:right-6 lg:w-80" />
-        </div>
-      </section>
+      <OrbitalMotionLab />
       <section className="border-t border-glass-border p-6 sm:p-10" aria-labelledby="modules-title">
         <div className="mb-6 max-w-2xl">
           <div className="label-caps text-primary">Исследовательские модули</div>
@@ -61,12 +47,12 @@ function Index() {
           ))}
         </div>
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <FormulaPanel title="Гравитационный масштаб" formula="r_s = 2GM / c²">
-            r_s — радиус Шварцшильда в метрах, G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², M — масса в килограммах, c = 299 792 458 м/с. Для вращающейся дыры внешний горизонт дополнительно зависит от a*.
+          <FormulaPanel title="Орбитальное движение" formula="T² = 4π²a³ / [G(m₁ + m₂)]">
+            Период T зависит от большой полуоси a и суммы масс обоих тел. G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻². Все вычисления выполняются в СИ; траектории строятся из решения уравнения Кеплера.
           </FormulaPanel>
           <section className="glass rounded-xl p-5">
             <h2 className="label-caps text-primary">Границы модели</h2>
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Главная сцена использует художественное лучевое приближение для линзирования и аккреционного диска. Она не решает уравнения Эйнштейна численно и не воспроизводит полный спектр излучения. Численные радиусы и орбиты рассчитываются отдельно по указанным формулам Керра.</p>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Главная сцена показывает ньютоновскую задачу двух тел. Положение вычисляется по уравнению Кеплера, а барицентр определяется из отношения масс. Размеры объектов условны и увеличены для наглядности; расчёт расстояний, скоростей, сил и энергий выполняется отдельно в единицах СИ.</p>
           </section>
         </div>
       </section>
