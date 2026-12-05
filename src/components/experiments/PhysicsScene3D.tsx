@@ -638,8 +638,7 @@ export function PhysicsScene3D({
       camera.position.set(0, 5.2, 10.8);
     } else if (variant === "black-hole-merger") {
       const binary = new THREE.Group(); scene.add(binary);
-      const massRatio = THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.1, 0.9);
-      const rA = 0.88, rB = 0.58 + massRatio * 0.48;
+      const rA = 0.88, rB = 0.9;
       const holeA = sphere(rA, 0x010207, 0.02, 0.98);
       const holeB = sphere(rB, 0x010207, 0.02, 0.98);
       const diskA = accretionDisk(1.08, 1.9); diskA.rotation.x = Math.PI / 2.08;
@@ -667,15 +666,17 @@ export function PhysicsScene3D({
         const inspiral = THREE.MathUtils.smoothstep(p, 0.04, 0.92);
         const finalRing = THREE.MathUtils.smoothstep(p, 0.82, 0.98);
         const angle = t * (0.5 + inspiral * 2.8) + p * 14;
-        const separation = 3.8 * (1 - inspiral) + 0.12;
+        const separation = 3.8 * (1 - inspiral) / (0.8 + settings.current.intensity * 0.25) + 0.12;
         const ax = Math.cos(angle) * separation * 0.5, az = Math.sin(angle) * separation * 0.5;
         const bx = -ax, bz = -az;
+        const massRatio = THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.1, 0.9);
         holeA.position.set(ax, 0, az); holeB.position.set(bx, 0, bz);
+        holeB.scale.setScalar((0.58 + massRatio * 0.48) * (1 - finalRing * 0.98));
         diskA.position.copy(holeA.position); diskB.position.copy(holeB.position);
         diskA.rotation.z = angle; diskB.rotation.z = angle + Math.PI;
         (diskA.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.4;
         (diskB.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.7;
-        holeA.scale.setScalar(1 - finalRing * 0.98); holeB.scale.setScalar(1 - finalRing * 0.98);
+        holeA.scale.setScalar(rA * (1 - finalRing * 0.98));
         remnant.scale.setScalar(0.001 + finalRing * 1.08); remnant.position.set(0, 0, 0);
         remnantDisk.scale.setScalar(0.001 + finalRing); remnantDisk.position.set(0, 0, 0);
         (remnantDisk.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.8;
@@ -689,7 +690,7 @@ export function PhysicsScene3D({
           for (let j = 0; j < attr.count; j++) {
             const x = attr.getX(j), z = attr.getZ(j), r = Math.sqrt((x - ax) ** 2 + (z - az) ** 2) + Math.sqrt((x - bx) ** 2 + (z - bz) ** 2);
             const envelope = Math.exp(-r * r / 24);
-            attr.setY(j, -0.82 * envelope * (0.55 + 0.45 * Math.cos(r * 1.5 - t * 2.5)) * (1 + inspiral));
+            attr.setY(j, -0.82 * envelope * (0.55 + 0.45 * Math.cos(r * 1.5 - t * 2.5)) * (1 + inspiral) * settings.current.intensity);
           }
           attr.needsUpdate = true;
         });
@@ -732,7 +733,9 @@ export function PhysicsScene3D({
         accA.rotation.z = angle; accB.rotation.z = angle + Math.PI;
         (accA.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
         (accB.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.2;
-        const waveAmp = 0.48 * settings.current.intensity;
+        const massAsymmetry = settings.current.eccentricity;
+        bodyB.scale.setScalar(0.8 + massAsymmetry * 0.55);
+        const waveAmp = 0.48 * settings.current.intensity * (1 + massAsymmetry * 0.7);
         gridRows.forEach((line) => {
           const attr = line.geometry.attributes.position as THREE.BufferAttribute;
           for (let j = 0; j < attr.count; j++) {
@@ -771,9 +774,9 @@ export function PhysicsScene3D({
       for (let i = 0; i < ejectaCount; i++) {
         const y = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, q = Math.sqrt(1 - y * y);
         const asymmetry = 1 + settings.current.eccentricity * 0.45 * Math.cos(a * 3 + y * 5);
-        directions[i * 3] = Math.cos(a) * q * asymmetry;
-        directions[i * 3 + 1] = y * (1 + settings.current.eccentricity * 0.22);
-        directions[i * 3 + 2] = Math.sin(a) * q * asymmetry;
+        directions[i * 3] = Math.cos(a) * q;
+        directions[i * 3 + 1] = y;
+        directions[i * 3 + 2] = Math.sin(a) * q;
         speeds[i] = 0.75 + Math.random() * 0.75;
       }
       const ejectaGeo = new THREE.BufferGeometry();
@@ -803,9 +806,11 @@ export function PhysicsScene3D({
         });
         for (let i = 0; i < ejectaCount; i++) {
           const r = expansion * speeds[i] * 3.6;
-          positions[i * 3] = directions[i * 3] * r;
-          positions[i * 3 + 1] = directions[i * 3 + 1] * r;
-          positions[i * 3 + 2] = directions[i * 3 + 2] * r;
+          const azimuth = Math.atan2(directions[i * 3 + 2], directions[i * 3]);
+          const anisotropy = 1 + settings.current.eccentricity * 0.55 * Math.cos(3 * azimuth + directions[i * 3 + 1] * 4);
+          positions[i * 3] = directions[i * 3] * r * anisotropy;
+          positions[i * 3 + 1] = directions[i * 3 + 1] * r * (1 + settings.current.eccentricity * 0.24);
+          positions[i * 3 + 2] = directions[i * 3 + 2] * r * anisotropy;
         }
         ejectaGeo.attributes.position.needsUpdate = true;
         shockWaves.forEach((shock, i) => {
@@ -875,7 +880,8 @@ export function PhysicsScene3D({
         disk.rotation.z = t * 0.18; (disk.material as THREE.ShaderMaterial).uniforms.uTime.value = t * (0.7 + power);
         blackHole.rotation.y = t * 0.08; jetGroup.rotation.y = Math.sin(t * 0.17) * 0.025;
         streams.forEach((stream, i) => {
-          stream.scale.set(0.8 + power * 0.2, 0.72 + power * 0.32, 0.8 + power * 0.2);
+          const divergence = settings.current.eccentricity;
+          stream.scale.set((0.72 + power * 0.18) * (0.72 + divergence * 0.7), 0.72 + power * 0.32, (0.72 + power * 0.18) * (0.72 + divergence * 0.7));
           stream.rotation.z = Math.sin(t * 0.45 + i) * 0.008;
           streamMaterials[i].opacity = (0.055 + (i % 5) * 0.018) * power;
         });
@@ -947,7 +953,9 @@ export function PhysicsScene3D({
       }
       const mass = sphere(0.78, 0x03060d, 0.03, 0.98);
       const photonPath = new THREE.CatmullRomCurve3([new THREE.Vector3(-5.7, 0.1, -2.4), new THREE.Vector3(-3.2, -0.1, -1.3), new THREE.Vector3(-1.2, -0.55, -0.4), new THREE.Vector3(0.8, -0.72, 0.3), new THREE.Vector3(3.1, -0.18, 1.2), new THREE.Vector3(5.7, 0.1, 2.1)]);
-      const ray = new THREE.Mesh(new THREE.TubeGeometry(photonPath, 220, 0.025, 8, false), new THREE.MeshBasicMaterial({ color: 0xffc477, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
+      const rayGeometry = new THREE.BufferGeometry();
+      rayGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(221 * 3), 3));
+      const ray = new THREE.Line(rayGeometry, new THREE.LineBasicMaterial({ color: 0xffc477, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
       scene.add(ray);
       const photon = sphere(0.105, 0xfff2c5, 0.06, 0, 0xffb65b);
       const observer = ring(0.35, 0.025, 0x72d9ff, 0.9); observer.position.set(4.2, 0.2, 2.1);
@@ -970,8 +978,10 @@ export function PhysicsScene3D({
         const curvePoints = photonPath.points;
         curvePoints[1]!.y = -bend * 0.35; curvePoints[2]!.y = -bend; curvePoints[3]!.y = -bend * 0.72; curvePoints[4]!.y = -bend * 0.22;
         photonPath.updateArcLengths();
-        ray.geometry.dispose();
-        ray.geometry = new THREE.TubeGeometry(photonPath, 220, 0.025, 8, false);
+        const rayPoints = photonPath.getPoints(220);
+        const rayAttr = ray.geometry.attributes.position as THREE.BufferAttribute;
+        rayPoints.forEach((point, i) => rayAttr.setXYZ(i, point.x, point.y, point.z));
+        rayAttr.needsUpdate = true;
         photon.position.copy(photonPath.getPoint((t * (0.09 + impact * 0.04)) % 1));
         mass.rotation.y = t * 0.1;
         mass.scale.setScalar(0.82 + massStrength * 0.055);
