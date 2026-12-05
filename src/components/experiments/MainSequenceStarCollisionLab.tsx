@@ -3,7 +3,7 @@ import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel }
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { mainSequenceRadiusSolar, radialCollisionKineticEnergy, radialCollisionSpeed } from "@/lib/experiments";
-import { G, M_SUN, formatSci } from "@/lib/physics";
+import { M_SUN, formatSci } from "@/lib/physics";
 
 const R_SUN = 6.957e8;
 const DEFAULTS = { mass1: 1, mass2: 1, initialDistanceSolar: 12 };
@@ -28,14 +28,14 @@ export function MainSequenceStarCollisionLab() {
   const collided = progress >= 1;
   const center = 350;
   const visualGap = 270 * separation / initial;
-  const visualRadius1 = Math.max(8, 34 * radius1Solar / Math.max(radius1Solar, radius2Solar));
-  const visualRadius2 = Math.max(8, 34 * radius2Solar / Math.max(radius1Solar, radius2Solar));
+  const visualScale = 270 / params.initialDistanceSolar;
+  const visualRadius1 = radius1Solar * visualScale;
+  const visualRadius2 = radius2Solar * visualScale;
   const x1 = center - visualGap / 2;
   const x2 = center + visualGap / 2;
   const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => ({ ...current, ...value }));
   const resetAll = () => { setParams(DEFAULTS); setRunning(false); reset(); };
   const totalMass = params.mass1 + params.mass2;
-  const relativeAcceleration = (G * (m1 + m2)) / separation ** 2;
 
   return (
     <section className="space-y-5 border-t border-glass-border pt-8">
