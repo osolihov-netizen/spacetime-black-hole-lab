@@ -639,6 +639,7 @@ export function PhysicsScene3D({
     } else if (variant === "black-hole-merger") {
       const binary = new THREE.Group(); scene.add(binary);
       const rA = 0.88;
+      const rB = 0.58 + THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.1, 0.9) * 0.48;
       const holeA = sphere(rA, 0x010207, 0.02, 0.98);
       const holeB = sphere(rB, 0x010207, 0.02, 0.98);
       const diskA = accretionDisk(1.08, 1.9); diskA.rotation.x = Math.PI / 2.08;
