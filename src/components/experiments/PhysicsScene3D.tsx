@@ -43,7 +43,7 @@ function makeLine(points: THREE.Vector3[], color: number, opacity = 0.7, dashed 
 
 export function PhysicsScene3D({
   variant,
-  height = 430,
+  height = 560,
   intensity = 1,
   eccentricity = 0.25,
   progress = 0,
@@ -79,7 +79,10 @@ export function PhysicsScene3D({
       root.dataset.webgl = "unavailable";
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+    // Render at a high-density internal resolution (up to ~3200 px wide) while
+    // retaining a hard GPU budget for smaller screens.
+    const targetPixelRatio = Math.min(3.2, 3200 / initialWidth);
+    renderer.setPixelRatio(Math.min(3.2, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = true;
