@@ -7,8 +7,10 @@ export default defineConfig({
     base: "/spacetime-black-hole-lab/",
   },
   tanstackStart: {
-    // GitHub Pages is static hosting: ship a client-rendered app shell instead
-    // of asking the Nitro preview server to SSR every route during the build.
+    // GitHub Pages is static hosting. Nitro's github-pages preset below
+    // generates the static HTML shell; skip TanStack's second prerender pass,
+    // whose preview server expects dist/server/server.js and is incompatible
+    // with Nitro's .output/server/index.mjs layout.
     spa: {
       enabled: true,
       prerender: {
@@ -16,6 +18,9 @@ export default defineConfig({
         crawlLinks: false,
         retryCount: 0,
       },
+    },
+    prerender: {
+      enabled: false,
     },
   },
   nitro: {
