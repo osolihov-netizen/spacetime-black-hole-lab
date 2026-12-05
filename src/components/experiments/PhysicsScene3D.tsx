@@ -332,6 +332,17 @@ export function PhysicsScene3D({
       };
       const trackA = makeTrack(-q0, PALETTE.violet, q0 < 0.001 ? 0 : 0.78);
       const trackB = makeTrack(1 - q0, PALETTE.cyan, 0.72);
+      const updateTrack = (line: THREE.Line, fraction: number, eccentricityValue: number) => {
+        const position = line.geometry.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i <= 320; i++) {
+          const E = solveEccentricAnomaly((i / 320) * Math.PI * 2, eccentricityValue);
+          const rx = orbitA * (Math.cos(E) - eccentricityValue);
+          const rz = orbitA * Math.sqrt(1 - eccentricityValue * eccentricityValue) * Math.sin(E);
+          position.setXYZ(i, rx * fraction, 0, rz * fraction);
+        }
+        position.needsUpdate = true;
+        line.geometry.computeBoundingSphere();
+      };
       const plane = new THREE.Mesh(
         new THREE.CircleGeometry(4.65, 128),
         new THREE.MeshBasicMaterial({ color: 0x17314b, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })
@@ -372,6 +383,8 @@ export function PhysicsScene3D({
         const dz = orbitA * Math.sqrt(1 - e * e) * Math.cos(E) / (1 - e * Math.cos(E));
         const ax = -q * rx, az = -q * rz;
         const bx = (1 - q) * rx, bz = (1 - q) * rz;
+        updateTrack(trackA, -q, e);
+        updateTrack(trackB, 1 - q, e);
         bodyA.position.set(ax, 0.03 + Math.sin(t * 1.3) * 0.018, az);
         bodyB.position.set(bx, 0.03 + Math.sin(t * 1.5 + 1) * 0.018, bz);
         bodyA.rotation.y = t * 0.22;

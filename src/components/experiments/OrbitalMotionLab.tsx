@@ -81,7 +81,7 @@ export function OrbitalMotionLab() {
         <ValueCard label="Орбитальный период" value={formatDuration(period)} note="По третьему закону Кеплера для двух масс." />
         <ValueCard label="Текущее расстояние" value={formatLength(separation)} note="Расстояние между центрами тел A и B." />
         <ValueCard label="Сила притяжения" value={formatSci(force)} unit="Н" note="Мгновенная сила по закону Ньютона." />
-        <ValueCard label="Скорость сближения / удаления" value={formatSci(relativeSpeed)} unit="м/с" note="Модуль относительной скорости; направление меняется по орбите." />
+        <ValueCard label="Относительная скорость" value={formatSci(relativeSpeed)} unit="м/с" note="Модуль относительной скорости; направление меняется по орбите." />
         <ValueCard label="Скорость тела A" value={formatSci(primarySpeed)} unit="м/с" note="Скорость относительно неподвижного барицентра." />
         <ValueCard label="Скорость тела B" value={formatSci(secondarySpeed)} unit="м/с" note="Скорость относительно неподвижного барицентра." />
         <ValueCard label="Кинетическая энергия" value={formatSci(kineticEnergy)} unit="Дж" note="Энергия движения в системе центра масс." />
