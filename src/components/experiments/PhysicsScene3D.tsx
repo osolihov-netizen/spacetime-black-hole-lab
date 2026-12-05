@@ -725,8 +725,8 @@ export function PhysicsScene3D({
       camera.position.set(0, 7.4, 13.5);
     } else if (variant === "gravitational-waves") {
       const source = new THREE.Group(); scene.add(source);
-      const bodyA = sphere(0.42, 0x060a14, 0.04, 0.95);
-      const bodyB = sphere(0.34, 0x060a14, 0.04, 0.95);
+      const bodyA = blackHole(0.42);
+      const bodyB = blackHole(0.34);
       source.add(bodyA, bodyB);
       const accA = accretionDisk(0.5, 0.78); accA.rotation.x = Math.PI / 2;
       const accB = accretionDisk(0.42, 0.68); accB.rotation.x = Math.PI / 2;
@@ -740,11 +740,11 @@ export function PhysicsScene3D({
           const v = -extent + (2 * extent * j / steps);
           return axis === 0 ? new THREE.Vector3(v, 0, fixed) : new THREE.Vector3(fixed, 0, v);
         });
-        const line = makeLine(pts, axis === 0 ? 0x4fc9f5 : 0x9a80ff, 0.48);
+        const line = makeLine(pts, axis === 0 ? 0x66594c : 0x82715d, 0.14);
         grid.add(line); gridRows.push(line);
       }
       const wavefronts = Array.from({ length: 5 }, (_, i) => {
-        const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x8c7bff : 0x5edbff, wireframe: true, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x82715d : 0x9b8065, wireframe: true, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false }));
         scene.add(shell); return shell;
       });
       const particleA = sphere(0.055, 0xd9f7ff, 0.05, 0, 0x8bdcff);
@@ -943,7 +943,7 @@ export function PhysicsScene3D({
         const a = makeLine(row, 0x62cfff, 0.48), b = makeLine(col, 0x9a8cff, 0.38);
         grid.add(a, b); depthLines.push(a, b);
       }
-      const mass = sphere(0.78, 0x03060d, 0.03, 0.98);
+      const mass = blackHole(0.78);
       const photonPath = new THREE.CatmullRomCurve3([new THREE.Vector3(-5.7, 0.1, -2.4), new THREE.Vector3(-3.2, -0.1, -1.3), new THREE.Vector3(-1.2, -0.55, -0.4), new THREE.Vector3(0.8, -0.72, 0.3), new THREE.Vector3(3.1, -0.18, 1.2), new THREE.Vector3(5.7, 0.1, 2.1)]);
       const rayGeometry = new THREE.BufferGeometry();
       rayGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(221 * 3), 3));
