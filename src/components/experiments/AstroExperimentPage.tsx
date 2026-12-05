@@ -119,12 +119,12 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
       previous = now;
       setProgress((value) => {
         const next = Math.min(1, value + delta * 0.075);
-        if (next >= 1) setRunning(false);
         return next;
       });
     }, 40);
     return () => window.clearInterval(id);
   }, [running]);
+  useEffect(() => { if (progress >= 1) setRunning(false); }, [progress]);
 
   const reset = () => { setRunning(false); setProgress(0); };
   const toggle = () => {
