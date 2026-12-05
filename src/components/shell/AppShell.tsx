@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <SettingsMenu />
         </header>
-        <main>{children}</main>
+        <main key={path} className="page-transition">{children}</main>
       </div>
     </div>
   );
