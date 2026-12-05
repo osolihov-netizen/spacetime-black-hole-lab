@@ -199,7 +199,7 @@ export function PhysicsScene3D({
             vec3 innerColor=vec3(1.0,0.91,0.69);
             vec3 midColor=vec3(1.0,0.31,0.075);
             vec3 outerColor=vec3(0.18,0.48,1.0);
-            vec3 color=mix(outerColor,midColor,smoothstep(uOuter,uInner+0.35,r));
+            vec3 color=mix(midColor,outerColor,smoothstep(uInner+0.35,uOuter,r));
             color=mix(color,innerColor,heat*0.78);
             float alpha=edge*(0.23+0.42*turbulence+0.22*filaments);
             gl_FragColor=vec4(color*(0.8+0.65*turbulence),alpha);
