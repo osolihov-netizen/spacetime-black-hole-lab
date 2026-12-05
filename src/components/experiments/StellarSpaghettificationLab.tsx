@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
