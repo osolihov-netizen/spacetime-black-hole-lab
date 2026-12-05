@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
-import { PhysicsScene3D } from "./PhysicsScene3D";
+import { PhysicsScene3D as SpacetimeVisualization } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { schwarzschildLightDeflection } from "@/lib/experiments";
@@ -58,7 +58,7 @@ export function GeneralRelativityLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Искривление пространства и путь света" footer="Объёмная сетка иллюстрирует геометрию пространства-времени вокруг массы. Это наглядная визуализация, а не численное решение уравнений Эйнштейна; отклонение света рассчитывается отдельно в слабополевом приближении.">
-          <PhysicsScene3D variant="spacetime" intensity={params.massSolar / 8} progress={time % 1} />
+          <SpacetimeVisualization variant="spacetime" intensity={params.massSolar / 8} progress={time % 1} />
           <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-primary" />Сетка пространства</span>
             <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-amber-400" />Отклонённый свет</span>
