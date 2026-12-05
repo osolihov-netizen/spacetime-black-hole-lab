@@ -39,7 +39,7 @@ export function BlackHoleLab() {
           </Panel>
         </div>
         <VisualizationPanel title="Горизонт и внутренняя устойчивая орбита" footer="Схема в радиусах Шварцшильда r_s. Янтарное кольцо — внутренний край диска на ISCO, тёмная область — внешний горизонт событий r₊. Масса меняет физический масштаб, но не безразмерные отношения.">
-          <PhysicsScene3D variant="black-hole" />
+          <PhysicsScene3D variant="black-hole" intensity={1 + params.spin * 2} progress={params.spin} />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
