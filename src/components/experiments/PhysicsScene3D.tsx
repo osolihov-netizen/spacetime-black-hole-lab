@@ -43,7 +43,7 @@ function makeLine(points: THREE.Vector3[], color: number, opacity = 0.7, dashed 
 
 export function PhysicsScene3D({
   variant,
-  height = 430,
+  height = 560,
   intensity = 1,
   eccentricity = 0.25,
   progress = 0,
@@ -79,7 +79,10 @@ export function PhysicsScene3D({
       root.dataset.webgl = "unavailable";
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+    // Render at up to 3840 internal pixels across the viewport. Secondary scenes
+    // are lazy-mounted so only opened experiments consume this GPU budget.
+    const targetPixelRatio = Math.min(4.8, 3840 / initialWidth);
+    renderer.setPixelRatio(Math.min(4.8, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = true;
@@ -112,7 +115,7 @@ export function PhysicsScene3D({
     scene.add(warm);
 
     // Deep-field stars, distributed in a spherical shell around the experiment.
-    const starCount = 3200;
+    const starCount = 7200;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -152,8 +155,8 @@ export function PhysicsScene3D({
 
     // One reusable plasma map gives luminous bodies a textured photosphere.
     const plasmaCanvas = document.createElement("canvas");
-    plasmaCanvas.width = 1024;
-    plasmaCanvas.height = 512;
+    plasmaCanvas.width = 2048;
+    plasmaCanvas.height = 1024;
     const plasmaContext = plasmaCanvas.getContext("2d");
     if (plasmaContext) {
       // Multi-scale procedural photosphere: mottled convection cells and fine granular detail.
@@ -203,7 +206,7 @@ export function PhysicsScene3D({
       // A thin Fresnel atmosphere makes luminous bodies read as spherical plasma, not plastic balls.
       if (emissive !== 0x000000) {
         const atmosphere = new THREE.Mesh(
-          new THREE.SphereGeometry(radius * 1.045, 64, 48),
+          new THREE.SphereGeometry(radius * 1.075, 96, 64),
           new THREE.ShaderMaterial({
             uniforms: { uTime: { value: 0 } },
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -214,6 +217,38 @@ export function PhysicsScene3D({
         mesh.add(atmosphere);
         const atmosphereMaterial = atmosphere.material as THREE.ShaderMaterial;
         animated.push((t) => { atmosphereMaterial.uniforms.uTime.value = t; });
+
+        // A second turbulent corona shell gives the photosphere visible depth.
+        const corona = new THREE.Mesh(
+          new THREE.SphereGeometry(radius * 1.17, 96, 64),
+          new THREE.ShaderMaterial({
+            uniforms: { uTime: { value: 0 }, uHeat: { value: new THREE.Color(emissive) } },
+            transparent: true, depthWrite: false, side: THREE.BackSide,
+            blending: THREE.AdditiveBlending,
+            vertexShader: 'varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vUv=uv; gl_Position=projectionMatrix*mv; }',
+            fragmentShader: 'uniform float uTime; uniform vec3 uHeat; varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; void main(){ float limb=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.35); float bands=0.5+0.5*sin(vUv.y*94.0+uTime*2.8+sin(vUv.x*27.0-uTime*1.4)*3.0); float filaments=0.5+0.5*sin(vUv.x*71.0+vUv.y*39.0-uTime*3.6); float alpha=limb*(0.035+0.12*bands+0.075*filaments); vec3 hot=mix(uHeat,vec3(1.0,0.78,0.48),0.38+0.22*bands); gl_FragColor=vec4(hot,alpha); }',
+          })
+        );
+        mesh.add(corona);
+        const coronaMaterial = corona.material as THREE.ShaderMaterial;
+        animated.push((t) => { coronaMaterial.uniforms.uTime.value = t; corona.rotation.y = t * 0.035; corona.rotation.z = Math.sin(t * 0.18) * 0.025; });
+
+        // Magnetic-loop prominences: curved luminous plasma arches over the stellar surface.
+        const loops: THREE.Mesh[] = [];
+        for (let i = 0; i < 3; i++) {
+          const angle = i * Math.PI * 2 / 3;
+          const points = Array.from({ length: 17 }, (_, j) => {
+            const u = j / 16;
+            const arch = Math.sin(u * Math.PI);
+            const a = angle + (u - 0.5) * 0.82;
+            return new THREE.Vector3(Math.cos(a) * radius * (0.92 + arch * 0.24), radius * arch * 0.42, Math.sin(a) * radius * (0.92 + arch * 0.24));
+          });
+          const loop = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, radius * 0.012, 7, false), new THREE.MeshBasicMaterial({ color: emissive, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false }));
+          mesh.add(loop);
+          loops.push(loop);
+        }
+        animated.push((t) => { loops.forEach((loop, i) => { loop.rotation.y = Math.sin(t * 0.22 + i) * 0.08; (loop.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.3 + i * 2)); }); });
+
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({
           map: glowTexture, color, transparent: true, opacity: 0.28,
           blending: THREE.AdditiveBlending, depthWrite: false,
@@ -308,7 +343,18 @@ export function PhysicsScene3D({
         remnant.scale.setScalar(0.001);
         const shock = ring(1, 0.055, 0xffd59a, 0);
         shock.position.y = 0.02;
-        const debrisCount = 260;
+        const shockShell = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 96, 64),
+          new THREE.ShaderMaterial({
+            uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 } },
+            transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+            vertexShader: 'varying vec3 vNormal; varying vec3 vView; varying vec3 vPosition; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vPosition=position; gl_Position=projectionMatrix*mv; }',
+            fragmentShader: 'uniform float uOpacity; uniform float uTime; varying vec3 vNormal; varying vec3 vView; varying vec3 vPosition; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.2); float turbulence=0.65+0.35*sin(vPosition.y*18.0+uTime*4.0+sin(vPosition.x*13.0)*2.0); vec3 c=mix(vec3(1.0,0.24,0.04),vec3(1.0,0.82,0.43),turbulence); gl_FragColor=vec4(c,rim*uOpacity*turbulence); }',
+          })
+        );
+        scene.add(shockShell);
+        const shockMaterial = shockShell.material as THREE.ShaderMaterial;
+        const debrisCount = 720;
         const debrisPositions = new Float32Array(debrisCount * 3);
         const debrisDirections = new Float32Array(debrisCount * 3);
         const debrisSpeeds = new Float32Array(debrisCount);
@@ -346,6 +392,11 @@ export function PhysicsScene3D({
           remnant.rotation.z = Math.sin(t * 0.7) * 0.08;
           shock.scale.setScalar(0.25 + contact * (0.8 + (p - 0.68) * 8));
           (shock.material as THREE.MeshBasicMaterial).opacity = contact * (1 - settled * 0.35) * 0.82;
+          const shellScale = 0.2 + contact * (0.9 + Math.max(0, p - 0.68) * 11);
+          shockShell.scale.setScalar(shellScale);
+          shockShell.position.y = Math.sin(t * 0.7) * 0.035;
+          shockMaterial.uniforms.uOpacity.value = contact * (1 - settled * 0.4) * 0.46;
+          shockMaterial.uniforms.uTime.value = t;
           debrisMaterial.opacity = THREE.MathUtils.clamp((p - 0.68) * 3.2, 0, 0.92);
           for (let i = 0; i < debrisCount; i++) {
             const radius = Math.max(0, p - 0.68) * debrisSpeeds[i] * 2.4;
@@ -385,17 +436,17 @@ export function PhysicsScene3D({
       if (isCollision) camera.position.set(0, 5.8, 10.8);
     } else if (variant === "spacetime") {
       const grid = new THREE.Group();
-      const size = 11, steps = 24;
+      const size = 11, steps = 44;
       for (let i = 0; i <= steps; i++) {
         const v = -size / 2 + size * i / steps;
         const row: THREE.Vector3[] = [], col: THREE.Vector3[] = [];
         for (let j = 0; j <= steps; j++) {
           const u = -size / 2 + size * j / steps;
           const d = Math.sqrt(u * u + v * v);
-          const depth = 2.3 * Math.exp(-d * d / 5.5);
+          const depth = 2.85 * Math.exp(-d * d / 5.0);
           row.push(new THREE.Vector3(u, -depth, v));
           const dc = Math.sqrt(v * v + u * u);
-          col.push(new THREE.Vector3(v, -2.3 * Math.exp(-dc * dc / 5.5), u));
+          col.push(new THREE.Vector3(v, -2.85 * Math.exp(-dc * dc / 5.0), u));
         }
         grid.add(makeLine(row, PALETTE.cyan, 0.35), makeLine(col, PALETTE.blue, 0.32));
       }
@@ -411,7 +462,7 @@ export function PhysicsScene3D({
       camera.position.set(0, 8, 13);
     } else if (variant === "relativity") {
       const ship = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.0, 12), new THREE.MeshStandardMaterial({ color: 0xb8d5e9, metalness: 0.82, roughness: 0.2 }));
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.0, 48), new THREE.MeshPhysicalMaterial({ color: 0xb8d5e9, metalness: 0.82, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.12 }));
       body.rotation.x = -Math.PI / 2;
       ship.add(body);
       const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0x7bdcff, metalness: 0.45, roughness: 0.12, transmission: 0.2, emissive: 0x164d75 }));
@@ -419,13 +470,26 @@ export function PhysicsScene3D({
       const wingMat = new THREE.MeshStandardMaterial({ color: 0x47617b, metalness: 0.8, roughness: 0.28 });
       for (const side of [-1, 1]) { const wing = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.6), wingMat); wing.position.set(side * 0.48, 0, 0.2); ship.add(wing); }
       scene.add(ship); ship.rotation.y = Math.PI;
+      const engineGlow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.22, 1.5, 32, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x54cfff, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+      );
+      engineGlow.rotation.x = Math.PI / 2;
+      engineGlow.position.z = 1.15;
+      ship.add(engineGlow);
+      const engineCore = new THREE.PointLight(0x55cfff, 18, 7, 2);
+      engineCore.position.z = 0.8;
+      ship.add(engineCore);
+      const warpHalo = ring(2.1, 0.025, PALETTE.cyan, 0.32);
+      warpHalo.position.z = -2.2;
+      warpHalo.rotation.x = Math.PI / 2;
       const streaks: THREE.Line[] = [];
       for (let i = 0; i < 70; i++) {
         const x = (Math.random() - 0.5) * 15, y = (Math.random() - 0.5) * 9;
         const line = makeLine([new THREE.Vector3(x, y, -10), new THREE.Vector3(x, y, -2)], PALETTE.cyan, 0.45);
         scene.add(line); streaks.push(line);
       }
-      animated.push((t) => { const v = Math.min(0.995, Math.max(0, settings.current.beta)); ship.position.x = Math.sin(t * 0.3) * 0.2; ship.position.z = -0.2; streaks.forEach((s, i) => { const p = s.geometry.attributes.position as THREE.BufferAttribute; const z = ((t * (1 + v * 7) + i * 0.31) % 10) - 10; p.setZ(0, z - 5); p.setZ(1, z); p.needsUpdate = true; }); });
+      animated.push((t) => { const v = Math.min(0.995, Math.max(0, settings.current.beta)); ship.position.x = Math.sin(t * 0.3) * 0.2; ship.position.z = -0.2; engineGlow.scale.set(0.8 + v * 0.5, 0.8 + v * 0.5, 0.72 + 0.45 * Math.sin(t * 8)); (engineGlow.material as THREE.MeshBasicMaterial).opacity = 0.24 + v * 0.42; warpHalo.rotation.z = t * (0.2 + v); warpHalo.scale.setScalar(0.82 + 0.1 * Math.sin(t * 2.2)); streaks.forEach((s, i) => { const p = s.geometry.attributes.position as THREE.BufferAttribute; const z = ((t * (1 + v * 7) + i * 0.31) % 10) - 10; p.setZ(0, z - 5); p.setZ(1, z); p.needsUpdate = true; }); });
       camera.position.set(0, 2.6, 10);
     } else if (variant === "double-slit") {
       const source = sphere(0.24, 0xfff1bd, 0.12, 0, 0xffb94f);
@@ -435,7 +499,29 @@ export function PhysicsScene3D({
       const barrierMat = new THREE.MeshStandardMaterial({ color: 0x8ca9c2, metalness: 0.86, roughness: 0.24 });
       for (const y of [-1.2, 1.2]) { const block = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.65, 1.2), barrierMat); block.position.set(-1, y, 0); scene.add(block); }
       const slitEdges = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 1.2), barrierMat); slitEdges.position.set(-1, 0, 0); scene.add(slitEdges);
-      const detector = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4.8, 0.18), new THREE.MeshBasicMaterial({ color: 0x8adfff, transparent: true, opacity: 0.18 })); detector.position.set(4.2, 0, 0); scene.add(detector);
+      const fringeCanvas = document.createElement("canvas");
+      fringeCanvas.width = 256; fringeCanvas.height = 1024;
+      const fringeContext = fringeCanvas.getContext("2d");
+      if (fringeContext) {
+        for (let y = 0; y < fringeCanvas.height; y++) {
+          const normalized = (y - fringeCanvas.height / 2) / (fringeCanvas.height / 2);
+          const envelope = Math.exp(-normalized * normalized * 5.2);
+          const intensity = Math.pow(Math.cos(normalized * 34.0), 2) * envelope;
+          const alpha = Math.round(28 + intensity * 220);
+          fringeContext.fillStyle = "rgba(82,205,255," + alpha / 255 + ")";
+          fringeContext.fillRect(0, y, fringeCanvas.width, 1);
+        }
+      }
+      const fringeTexture = new THREE.CanvasTexture(fringeCanvas);
+      fringeTexture.colorSpace = THREE.SRGBColorSpace;
+      const fringeScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.12, 4.8),
+        new THREE.MeshBasicMaterial({ map: fringeTexture, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      fringeScreen.rotation.y = Math.PI / 2;
+      fringeScreen.position.set(4.12, 0, 0);
+      scene.add(fringeScreen);
+      const detector = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4.8, 0.18), new THREE.MeshBasicMaterial({ color: 0x8adfff, transparent: true, opacity: 0.1 })); detector.position.set(4.2, 0, 0); scene.add(detector);
       const waves: THREE.Mesh[] = [];
       for (let i = 0; i < 6; i++) { const w = ring(0.6 + i * 0.42, 0.012, PALETTE.cyan, 0.5); w.position.set(-3.2, 0, 0); waves.push(w); }
       const particles: THREE.Mesh[] = [];

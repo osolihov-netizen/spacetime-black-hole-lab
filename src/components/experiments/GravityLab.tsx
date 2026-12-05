@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { circularOrbitSpeed, newtonianForce, orbitalPeriod, orbitState } from "@/lib/experiments";
 import { M_SUN, formatDuration, formatLength, formatSci } from "@/lib/physics";
-import { BinaryNeutronStarLab } from "@/components/experiments/BinaryNeutronStarLab";
-import { MainSequenceStarCollisionLab } from "@/components/experiments/MainSequenceStarCollisionLab";
-import { StellarSpaghettificationLab } from "@/components/experiments/StellarSpaghettificationLab";
+const BinaryNeutronStarLab = lazy(() => import("@/components/experiments/BinaryNeutronStarLab").then((module) => ({ default: module.BinaryNeutronStarLab })));
+const MainSequenceStarCollisionLab = lazy(() => import("@/components/experiments/MainSequenceStarCollisionLab").then((module) => ({ default: module.MainSequenceStarCollisionLab })));
+const StellarSpaghettificationLab = lazy(() => import("@/components/experiments/StellarSpaghettificationLab").then((module) => ({ default: module.StellarSpaghettificationLab })));
 
 const DEFAULTS = { logM1: Math.log10(5.9722e24), logM2: Math.log10(M_SUN), logDistance: Math.log10(1.495978707e11), eccentricity: 0.2, daysPerSecond: 20 };
 const MAX_DISTANCE = 5e11;
@@ -16,6 +16,9 @@ const MAX_DISTANCE = 5e11;
 export function GravityLab() {
   const [params, setParams] = useState(DEFAULTS);
   const [running, setRunning] = useState(true);
+  const [openNeutron, setOpenNeutron] = useState(false);
+  const [openCollision, setOpenCollision] = useState(false);
+  const [openTidal, setOpenTidal] = useState(false);
   const m1 = 10 ** params.logM1;
   const m2 = 10 ** params.logM2;
   const a = 10 ** params.logDistance;
@@ -50,7 +53,7 @@ export function GravityLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Орбиты относительно центра масс" footer="Трёхмерная система двух тел вращается вокруг общего центра масс. Орбитальная форма зависит от эксцентриситета; размеры звёзд визуально увеличены и не заданы в одном масштабе с расстоянием.">
-          <PhysicsScene3D variant="binary-orbit" eccentricity={params.eccentricity} progress={time % 1} />
+          <PhysicsScene3D variant="binary-orbit" eccentricity={params.eccentricity} progress={(time / period) % 1} />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -63,9 +66,24 @@ export function GravityLab() {
       <FormulaPanel title="Закон всемирного тяготения" formula="F(t) = G·m₁·m₂ / r(t)²">
         G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², массы — в килограммах, r(t) — мгновенное расстояние между телами в метрах. Для эллиптической орбиты r меняется со временем; большая полуось a используется для вычисления периода:  T = 2π√(a³/(G(m₁+m₂))). Это ньютоновская модель без релятивистских поправок и возмущений от других тел.
       </FormulaPanel>
-      <BinaryNeutronStarLab />
-      <MainSequenceStarCollisionLab />
-      <StellarSpaghettificationLab />
+      <div className="space-y-3 border-t border-glass-border pt-7">
+        <h2 className="font-display text-xl font-semibold">Дополнительные астрофизические сценарии</h2>
+        <p className="max-w-3xl text-sm text-muted-foreground">Тяжёлые 3D-сцены загружаются только по запросу. Это сохраняет ресурсы видеокарты и не блокирует открытие основной гравитационной лаборатории.</p>
+        <div className="grid gap-3 md:grid-cols-3">
+          <button type="button" aria-expanded={openNeutron} onClick={() => setOpenNeutron((value) => !value)} className="glass rounded-xl p-4 text-left transition-colors hover:bg-accent/40">
+            <span className="label-caps text-primary">Сценарий 09</span><span className="mt-2 block font-medium">Слияние нейтронных звёзд</span><span className="mt-1 block text-xs text-muted-foreground">{openNeutron ? "Скрыть лабораторию" : "Открыть отдельную 3D-лабораторию"}</span>
+          </button>
+          <button type="button" aria-expanded={openCollision} onClick={() => setOpenCollision((value) => !value)} className="glass rounded-xl p-4 text-left transition-colors hover:bg-accent/40">
+            <span className="label-caps text-primary">Сценарий 11</span><span className="mt-2 block font-medium">Столкновение обычных звёзд</span><span className="mt-1 block text-xs text-muted-foreground">{openCollision ? "Скрыть лабораторию" : "Открыть отдельную 3D-лабораторию"}</span>
+          </button>
+          <button type="button" aria-expanded={openTidal} onClick={() => setOpenTidal((value) => !value)} className="glass rounded-xl p-4 text-left transition-colors hover:bg-accent/40">
+            <span className="label-caps text-primary">Сценарий 10</span><span className="mt-2 block font-medium">Приливное разрушение звезды</span><span className="mt-1 block text-xs text-muted-foreground">{openTidal ? "Скрыть лабораторию" : "Открыть отдельную 3D-лабораторию"}</span>
+          </button>
+        </div>
+        {openNeutron && <Suspense fallback={<div className="glass rounded-xl p-5 text-sm text-muted-foreground">Загружается 3D-сцена слияния нейтронных звёзд…</div>}><BinaryNeutronStarLab /></Suspense>}
+        {openCollision && <Suspense fallback={<div className="glass rounded-xl p-5 text-sm text-muted-foreground">Загружается 3D-сцена столкновения звёзд…</div>}><MainSequenceStarCollisionLab /></Suspense>}
+        {openTidal && <Suspense fallback={<div className="glass rounded-xl p-5 text-sm text-muted-foreground">Загружается 3D-сцена приливного разрушения…</div>}><StellarSpaghettificationLab /></Suspense>}
+      </div>
     </div>
   );
 }
