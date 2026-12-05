@@ -34,7 +34,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     const el = ref.current;
     if (!el) return;
     const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
-    const isLowMemory = isMobile || (navigator.deviceMemory !== undefined && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
+    const isLowMemory = isMobile || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: isLowMemory ? "low-power" : "high-performance" });
