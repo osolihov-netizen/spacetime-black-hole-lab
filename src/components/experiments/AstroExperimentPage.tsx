@@ -173,7 +173,7 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
           <RunControls running={running} onToggle={toggle} onReset={reset} />
         </div>
         <VisualizationPanel title={lab.sceneTitle} footer={lab.footer}>
-          <PhysicsScene3D key={sceneKey} variant={lab.variant} height={440} intensity={intensity} progress={progress} running={running} eccentricity={parameter * 0.8} beta={parameter * 0.995} orbitalMassRatio={0.1 + parameter * 0.8} />
+          <PhysicsScene3D key={sceneKey} variant={lab.variant} height={520} intensity={intensity} progress={progress} running={running} eccentricity={parameter * 0.8} beta={parameter * 0.995} orbitalMassRatio={0.1 + parameter * 0.8} />
           <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{running ? "Модель выполняется" : progress >= 1 ? "Процесс завершён" : "Модель готова к запуску"}</span>
             <span className="font-mono tabular-nums text-primary">{(progress * 100).toFixed(1)}%</span>
