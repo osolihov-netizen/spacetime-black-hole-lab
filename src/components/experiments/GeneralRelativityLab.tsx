@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
@@ -71,6 +72,7 @@ export function GeneralRelativityLab() {
         <ValueCard label="Отклонение света α" value={formatSci(deflectionDegrees, 5)} unit="°" note={`Параметр удара b = ${params.impactRs.toFixed(1)} rₛ.`} />
         <ValueCard label="Время вдали / рядом" value={formatDuration(time)} unit={`/ ${formatDuration(properTime)}`} note="Слева — далёкие часы, справа — часы статического наблюдателя." />
       </div>
+      <ExperimentGuide title="Относительно какого наблюдателя меняется ход часов?" reference="Сравниваем часы неподвижного наблюдателя на заданном радиусе r с часами далёкого наблюдателя, где гравитационное поле практически исчезает." observe="Передвигайте наблюдателя к радиусу Шварцшильда: локальные часы накапливают меньше времени на каждую секунду далёких часов; луч света отклоняется возле массы." mechanism="Масса и энергия задают геометрию пространства-времени. Разные мировые линии между событиями могут иметь разную собственную длительность; свет следует геодезическим этой геометрии." limits="Формула часов относится к статическому наблюдателю вне горизонта. Вблизи горизонта статическое удержание требует огромного ускорения; отклонение луча здесь дано в слабополевом приближении." />
       <FormulaPanel title="Формулы ОТО для метрики Шварцшильда" formula="dτ/dt = √(1 − rₛ/r)     rₛ = 2GM/c²">
         dτ — собственное время неподвижных часов на радиусе r; dt — координатное время далёкого наблюдателя. Чем ближе часы к горизонту rₛ, тем медленнее они идут относительно далёких часов. Для света в слабом поле: α ≈ 4GM/(bc²) = 2rₛ/b, где b — параметр удара луча. Это не формула для фотона, проходящего вплотную к горизонту: там требуется полное решение уравнений геодезических.
       </FormulaPanel>
