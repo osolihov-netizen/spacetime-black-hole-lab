@@ -110,14 +110,12 @@ export function PhysicsScene3D({
     scene.add(stars);
 
     const animated: Array<(t: number) => void> = [];
-    const disposables: THREE.Object3D[] = [];
     const sphere = (radius: number, color: number, roughness = 0.3, metalness = 0.15, emissive = 0x000000) => {
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(radius, 64, 48),
         new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: 1.25 })
       );
       scene.add(mesh);
-      disposables.push(mesh);
       return mesh;
     };
     const ring = (radius: number, tube: number, color: number, opacity = 0.8) => {
@@ -126,7 +124,6 @@ export function PhysicsScene3D({
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       scene.add(mesh);
-      disposables.push(mesh);
       return mesh;
     };
     const point = (color: number, power: number, distance: number) => {
@@ -140,7 +137,7 @@ export function PhysicsScene3D({
       const diskMaterial = new THREE.MeshPhysicalMaterial({ color: 0xff8b42, emissive: 0xb43d12, emissiveIntensity: 1.9, metalness: 0.22, roughness: 0.25, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
       const disk = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.62, 32, 220), diskMaterial);
       disk.rotation.x = Math.PI / 2.18;
-      scene.add(disk); disposables.push(disk);
+      scene.add(disk);
       const inner = ring(1.52, 0.09, 0xffd18a, 0.95);
       inner.rotation.x = Math.PI / 2.18;
       const outer = ring(3.15, 0.025, PALETTE.cyan, 0.42);
@@ -238,6 +235,27 @@ export function PhysicsScene3D({
       camera.position.set(0, 2.5, 13.5);
     }
 
+    else if (variant === "spaghettification") {
+      const hole = sphere(1.35, 0x010208, 0.08, 0.85);
+      const disk = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.52, 28, 180), new THREE.MeshStandardMaterial({ color: 0xff8a42, emissive: 0x9b2d12, emissiveIntensity: 1.8, metalness: 0.18, roughness: 0.28, side: THREE.DoubleSide }));
+      disk.rotation.x = Math.PI / 2.25; scene.add(disk);
+      const star = sphere(0.62, 0xffcf83, 0.22, 0.12, 0xff8a35);
+      star.position.set(4.1, 0.25, 0);
+      const stream = new THREE.CatmullRomCurve3([new THREE.Vector3(4.1, 0.25, 0), new THREE.Vector3(3.2, 0.1, 0.1), new THREE.Vector3(2.4, 0.02, 0.15), new THREE.Vector3(1.6, 0, 0.05)]);
+      scene.add(makeLine(stream.getPoints(100), PALETTE.amber, 0.85));
+      const tidal = ring(3.2, 0.018, PALETTE.cyan, 0.3); tidal.rotation.x = Math.PI / 2.25;
+      point(0xff7b36, 38, 10).position.set(0, 1.6, 0);
+      animated.push((t) => {
+        const stretch = 1 + Math.max(0, settings.current.intensity - 1) * 0.75;
+        star.scale.set(0.62 * stretch, 0.62 / Math.sqrt(stretch), 0.62 / Math.sqrt(stretch));
+        star.rotation.z = Math.sin(t * 0.45) * 0.05;
+        star.position.x = 4.1 - (stretch - 1) * 0.35;
+        disk.rotation.z = t * 0.08;
+        hole.rotation.y = t * 0.04;
+      });
+      camera.position.set(0, 5.6, 12.4);
+    }
+
     let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
     let cameraRadius = camera.position.length();
     const basePhi = Math.acos(THREE.MathUtils.clamp(camera.position.y / cameraRadius, -1, 1));
@@ -257,6 +275,7 @@ export function PhysicsScene3D({
       frame = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
       stars.rotation.y = t * 0.002;
+      key.intensity = 1.3 + Math.max(0.2, settings.current.intensity) * 0.45;
       animated.forEach(update => update(t));
       const phi = THREE.MathUtils.clamp(basePhi + pitch, 0.2, Math.PI - 0.2);
       camera.position.set(cameraRadius * Math.sin(phi) * Math.sin(yaw), cameraRadius * Math.cos(phi), cameraRadius * Math.sin(phi) * Math.cos(yaw));
