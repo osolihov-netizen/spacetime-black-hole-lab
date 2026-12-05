@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 export type PhysicsSceneVariant =
   | "black-hole"
+  | "orbital-motion"
   | "binary-orbit"
   | "spacetime"
   | "relativity"
@@ -20,6 +21,7 @@ type Props = {
   progress?: number;
   beta?: number;
   observePath?: boolean;
+  orbitalMassRatio?: number;
 };
 
 const PALETTE = {
@@ -49,6 +51,7 @@ export function PhysicsScene3D({
   progress = 0,
   beta = 0.7,
   observePath = false,
+  orbitalMassRatio = 0.5,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -65,8 +68,8 @@ export function PhysicsScene3D({
     observer.observe(root);
     return () => observer.disconnect();
   }, []);
-  const settings = useRef({ intensity, eccentricity, progress, beta, observePath });
-  settings.current = { intensity, eccentricity, progress, beta, observePath };
+  const settings = useRef({ intensity, eccentricity, progress, beta, observePath, orbitalMassRatio });
+  settings.current = { intensity, eccentricity, progress, beta, observePath, orbitalMassRatio };
 
   useEffect(() => {
     if (!visible) return;
@@ -302,7 +305,88 @@ export function PhysicsScene3D({
       return mesh;
     };
 
-    if (variant === "black-hole") {
+    if (variant === "orbital-motion") {
+      const orbitA = 4.15;
+      const solveEccentricAnomaly = (mean: number, e: number) => {
+        let E = mean;
+        for (let i = 0; i < 18; i++) {
+          const delta = (E - e * Math.sin(E) - mean) / (1 - e * Math.cos(E));
+          E -= delta;
+          if (Math.abs(delta) < 1e-12) break;
+        }
+        return E;
+      };
+      const e0 = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
+      const q0 = THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.000001, 0.999999);
+      const makeTrack = (fraction: number, color: number, opacity: number) => {
+        const points: THREE.Vector3[] = [];
+        for (let i = 0; i <= 320; i++) {
+          const E = solveEccentricAnomaly((i / 320) * Math.PI * 2, e0);
+          const rx = orbitA * (Math.cos(E) - e0);
+          const rz = orbitA * Math.sqrt(1 - e0 * e0) * Math.sin(E);
+          points.push(new THREE.Vector3(rx * fraction, 0, rz * fraction));
+        }
+        const line = makeLine(points, color, opacity);
+        scene.add(line);
+        return line;
+      };
+      const trackA = makeTrack(-q0, PALETTE.violet, q0 < 0.001 ? 0 : 0.78);
+      const trackB = makeTrack(1 - q0, PALETTE.cyan, 0.72);
+      const plane = new THREE.Mesh(
+        new THREE.CircleGeometry(4.65, 128),
+        new THREE.MeshBasicMaterial({ color: 0x17314b, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })
+      );
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.y = -0.045;
+      scene.add(plane);
+      const axisA = makeLine([new THREE.Vector3(-5.2, 0.015, 0), new THREE.Vector3(5.2, 0.015, 0)], 0x28415d, 0.22);
+      const axisB = makeLine([new THREE.Vector3(0, 0.015, -5.2), new THREE.Vector3(0, 0.015, 5.2)], 0x28415d, 0.22);
+      scene.add(axisA, axisB);
+      const barycenter = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 24, 16),
+        new THREE.MeshBasicMaterial({ color: 0x9beaff })
+      );
+      scene.add(barycenter);
+      const bodyA = sphere(0.72, 0xffc16d, 0.16, 0.08, 0xffa044);
+      const bodyB = sphere(0.48, 0x9bcaff, 0.16, 0.12, 0x3b75ff);
+      point(0xffbd70, 34, 12).position.set(-3.2, 2.5, 1.5);
+      point(0x70caff, 25, 10).position.set(3.2, 1.8, -1.5);
+      const velocityA = makeLine([new THREE.Vector3(), new THREE.Vector3(0, 0, 0.01)], PALETTE.violet, 0.95);
+      const velocityB = makeLine([new THREE.Vector3(), new THREE.Vector3(0, 0, 0.01)], PALETTE.cyan, 0.95);
+      scene.add(velocityA, velocityB);
+      const updateArrowLine = (line: THREE.Line, origin: THREE.Vector3, angle: number, length: number) => {
+        const attr = line.geometry.attributes.position as THREE.BufferAttribute;
+        attr.setXYZ(0, origin.x, origin.y + 0.03, origin.z);
+        attr.setXYZ(1, origin.x + Math.cos(angle) * length, origin.y + 0.03, origin.z - Math.sin(angle) * length);
+        attr.needsUpdate = true;
+        line.geometry.computeBoundingSphere();
+      };
+      animated.push((t) => {
+        const e = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
+        const q = THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.000001, 0.999999);
+        const mean = THREE.MathUtils.clamp(settings.current.progress, 0, 1) * Math.PI * 2;
+        const E = solveEccentricAnomaly(mean, e);
+        const rx = orbitA * (Math.cos(E) - e);
+        const rz = orbitA * Math.sqrt(1 - e * e) * Math.sin(E);
+        const dx = -orbitA * Math.sin(E) / (1 - e * Math.cos(E));
+        const dz = orbitA * Math.sqrt(1 - e * e) * Math.cos(E) / (1 - e * Math.cos(E));
+        const ax = -q * rx, az = -q * rz;
+        const bx = (1 - q) * rx, bz = (1 - q) * rz;
+        bodyA.position.set(ax, 0.03 + Math.sin(t * 1.3) * 0.018, az);
+        bodyB.position.set(bx, 0.03 + Math.sin(t * 1.5 + 1) * 0.018, bz);
+        bodyA.rotation.y = t * 0.22;
+        bodyB.rotation.y = -t * 0.34;
+        const radiusA = 0.34 + 0.42 * Math.cbrt(1 - q);
+        const radiusB = 0.22 + 0.42 * Math.cbrt(q);
+        bodyA.scale.setScalar(radiusA / 0.72);
+        bodyB.scale.setScalar(radiusB / 0.48);
+        updateArrowLine(velocityA, bodyA.position, Math.atan2(-q * dz, -q * dx), 0.34 + Math.min(0.65, q * 1.8));
+        updateArrowLine(velocityB, bodyB.position, Math.atan2((1 - q) * dz, (1 - q) * dx), 0.42);
+        trackA.visible = q > 0.001;
+        (trackA.material as THREE.LineBasicMaterial).opacity = q > 0.001 ? 0.78 : 0;
+      });
+      camera.position.set(0, 7.2, 12.4);
+    } else if (variant === "black-hole") {
       const hole = sphere(1.18, 0x010207, 0.08, 0.8);
       const disk = accretionDisk(1.55, 3.35);
       disk.rotation.x = Math.PI / 2.18;
