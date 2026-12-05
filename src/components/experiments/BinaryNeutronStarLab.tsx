@@ -57,7 +57,7 @@ export function BinaryNeutronStarLab() {
           <RunControls running={running} onToggle={() => { if (merged) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Орбитальное сближение" footer="Размеры звёзд и траектория схематические. Уменьшение орбиты до контакта рассчитано по формуле Питерса для круговой двойной системы в ведущем квадрупольном приближении. Сам процесс столкновения и остаток показаны условно, не как гидродинамическая или численная ОТО-симуляция.">
-          <PhysicsScene3D variant="neutron-stars" />
+          <PhysicsScene3D variant="neutron-stars" progress={progress} intensity={1.25} />
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
           <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>Начало вдохновения</span><span>{(progress * 100).toFixed(1)}%</span><span>Контакт</span></div>
         </VisualizationPanel>
