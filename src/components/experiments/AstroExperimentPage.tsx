@@ -109,6 +109,19 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
   const [running, setRunning] = useState(false);
   const [intensity, setIntensity] = useState(1.25);
   const [parameter, setParameter] = useState(0.35);
+  const controlLabels: Record<AstroExperimentId, { intensity: string; parameter: string; hint: string; metric: string }> = {
+    pulsar: { intensity: "Частота вращения", parameter: "Наклон магнитной оси", hint: "Меняет скорость вращения звезды и наклон магнитных полюсов относительно оси вращения.", metric: "Наклон оси" },
+    blackHoleMerger: { intensity: "Темп орбитального сближения", parameter: "Отношение масс", hint: "Меняет дисбаланс масс компонентов двойной системы.", metric: "Отношение масс" },
+    supernova: { intensity: "Энергия выброса", parameter: "Асимметрия взрыва", hint: "Меняет скорость расширения оболочек и неоднородность выброса вещества.", metric: "Асимметрия" },
+    jets: { intensity: "Мощность джета", parameter: "Расходимость потока", hint: "Меняет яркость, скорость потока частиц и ширину плазменного конуса.", metric: "Расходимость" },
+    lensing: { intensity: "Масса линзы", parameter: "Прицельный параметр", hint: "Меняет выраженность гравитационного отклонения световых лучей.", metric: "Параметр пролёта" },
+    galaxies: { intensity: "Сила приливного взаимодействия", parameter: "Разность масс галактик", hint: "Меняет масштаб гравитационного взаимодействия и соотношение размеров систем.", metric: "Разность масс" },
+    waves: { intensity: "Амплитуда возмущения", parameter: "Асимметрия масс", hint: "Меняет амплитуду деформации сетки и динамику двойной системы.", metric: "Асимметрия масс" },
+    magnetism: { intensity: "Напряжённость поля", parameter: "Наклон магнитной оси", hint: "Меняет выраженность магнитной структуры и её ориентацию.", metric: "Наклон оси" },
+    spectroscopy: { intensity: "Температура звезды", parameter: "Лучевая скорость", hint: "Меняет цветовую температуру и смещение спектральных линий.", metric: "Скорость" },
+    fusion: { intensity: "Темп реакций", parameter: "Плотность ядра", hint: "Меняет интенсивность свечения ядра и плотность визуализируемых частиц.", metric: "Плотность ядра" }
+  };
+  const controls = controlLabels[experiment];
 
   useEffect(() => {
     if (!running) return;
@@ -141,8 +154,8 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
         <div className="space-y-4">
           <Panel title="Параметры модели">
             <div className="space-y-5">
-              <SliderField id={experiment + "-intensity"} label="Интенсивность / масштаб" value={intensity} min={0.5} max={2.5} step={0.05} displayValue={intensity.toFixed(2) + "×"} onChange={setIntensity} />
-              <SliderField id={experiment + "-parameter"} label="Дополнительный параметр" value={parameter} min={0} max={1} step={0.01} displayValue={(parameter * 100).toFixed(0) + "%"} onChange={setParameter} hint="Изменяет геометрию или характер движения в наглядной модели." />
+              <SliderField id={experiment + "-intensity"} label={controls.intensity} value={intensity} min={0.5} max={2.5} step={0.05} displayValue={intensity.toFixed(2) + "×"} onChange={setIntensity} />
+              <SliderField id={experiment + "-parameter"} label={controls.parameter} value={parameter} min={0} max={1} step={0.01} displayValue={(parameter * 100).toFixed(0) + "%"} onChange={setParameter} hint={controls.hint} />
               <SliderField id={experiment + "-progress"} label="Стадия процесса" value={progress} min={0} max={1} step={0.005} displayValue={(progress * 100).toFixed(0) + "%"} onChange={(value) => { setProgress(value); if (value >= 1) setRunning(false); }} />
             </div>
           </Panel>
@@ -159,7 +172,7 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <ValueCard label="Стадия процесса" value={(progress * 100).toFixed(1)} unit="%" note="Положение сценария на временной шкале модели." />
         <ValueCard label="Интенсивность" value={intensity.toFixed(2)} unit="×" note="Условный масштаб визуального эффекта, не измерение источника." />
-        <ValueCard label="Параметр конфигурации" value={(parameter * 100).toFixed(0)} unit="%" note="Безразмерная настройка геометрии текущего сценария." />
+        <ValueCard label={controls.metric} value={(parameter * 100).toFixed(0)} unit="%" note={controls.hint} />
       </div>
       <ExperimentGuide title={lab.guide} reference="Используйте ползунки, чтобы менять параметры и сравнивать результат с исходной конфигурацией." observe={lab.observe} mechanism={lab.mechanism} limits={lab.limits} />
       <FormulaPanel title="Физическая модель" formula={lab.formula}>{lab.formulaText}</FormulaPanel>
