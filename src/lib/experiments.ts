@@ -194,3 +194,28 @@ export function circularBinarySeparationAtProgress(initial: number, contact: num
   if (!Number.isFinite(progress) || progress < 0 || progress > 1) throw new RangeError("progress must be in [0, 1]");
   return (initial ** 4 - progress * (initial ** 4 - contact ** 4)) ** 0.25;
 }
+
+
+/** Newtonian tidal acceleration difference across a star's diameter, leading-order estimate (m/s²). */
+export function tidalAccelerationAcrossStar(blackHoleMass: number, starRadius: number, distance: number): number {
+  assertPositive(blackHoleMass, "blackHoleMass");
+  assertPositive(starRadius, "starRadius");
+  assertPositive(distance, "distance");
+  return (2 * G * blackHoleMass * starRadius) / distance ** 3;
+}
+
+/** Approximate tidal-disruption radius: R_star (M_BH / M_star)^(1/3), in metres. */
+export function tidalDisruptionRadius(blackHoleMass: number, starMass: number, starRadius: number): number {
+  assertPositive(blackHoleMass, "blackHoleMass");
+  assertPositive(starMass, "starMass");
+  assertPositive(starRadius, "starRadius");
+  return starRadius * Math.cbrt(blackHoleMass / starMass);
+}
+
+/** Ratio of tidal acceleration across the star to its surface self-gravity. */
+export function tidalToSelfGravityRatio(blackHoleMass: number, starMass: number, starRadius: number, distance: number): number {
+  assertPositive(starMass, "starMass");
+  const tidal = tidalAccelerationAcrossStar(blackHoleMass, starRadius, distance);
+  const selfGravity = (G * starMass) / starRadius ** 2;
+  return tidal / selfGravity;
+}
