@@ -4,6 +4,7 @@ export const NAV = [
   { to: "/", label: "Обзор", icon: LayoutDashboard },
   { to: "/gravity-lab", label: "Гравитация", icon: Orbit },
   { to: "/black-holes", label: "Чёрные дыры", icon: CircleDot },
+  { to: "/spaghettification", label: "Спагеттификация", icon: Activity },
   { to: "/orbital-motion", label: "Орбиты", icon: Orbit },
   { to: "/quantum-vacuum", label: "Квантовый вакуум", icon: Waves },
   { to: "/relativity", label: "Относительность", icon: Atom },
