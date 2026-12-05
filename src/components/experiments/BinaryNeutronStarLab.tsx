@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
@@ -10,7 +10,7 @@ const NEUTRON_STAR_RADIUS_KM = 12;
 
 export function BinaryNeutronStarLab() {
   const [params, setParams] = useState(DEFAULTS);
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(true);
   const m1 = params.mass1 * M_SUN;
   const m2 = params.mass2 * M_SUN;
   const initial = params.separationKm * 1000;
@@ -23,6 +23,7 @@ export function BinaryNeutronStarLab() {
   const orbitalSpeed = Math.sqrt((G * (m1 + m2)) / separation);
   const orbitalFrequency = waveFrequency / 2;
   const merged = progress >= 1;
+  useEffect(() => { if (merged) setRunning(false); }, [merged]);
   const visualSeparation = 210 * separation / initial;
   const radius1 = 210 * NEUTRON_STAR_RADIUS_KM / params.separationKm;
   const radius2 = radius1;
