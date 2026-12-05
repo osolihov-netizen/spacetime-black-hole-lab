@@ -856,7 +856,8 @@ export function PhysicsScene3D({
       animated.push((t)=>{const power=settings.current.intensity,divergence=settings.current.eccentricity;(disk.material as THREE.ShaderMaterial).uniforms.uTime.value=t*(0.7+power);disk.rotation.z=t*0.075;diskOuter.rotation.z=-t*0.045;hole.rotation.y=t*0.018;diskClumps.forEach((c,i)=>{const a=i*2.39996+t*(0.42+1.15/(1+i%7));const r=1.28+(i%17)/17*2.1;c.position.set(Math.cos(a)*r,Math.sin(a*2.2)*0.035,Math.sin(a)*r);c.scale.setScalar(0.7+0.5*(0.5+0.5*Math.sin(t*2+i)));});jetGroup.rotation.y=Math.sin(t*0.13)*0.025;streams.forEach((stream,i)=>{const scale=(0.72+power*0.08)*(0.78+divergence*0.24);stream.scale.set(scale,0.9+power*0.16,scale);stream.rotation.z=Math.sin(t*0.22+i*1.7)*0.004;streamMaterials[i].opacity=(0.018+(i%4)*0.008)*power;});for(let i=0;i<flowCount;i++){const side=i%2,q=(t*(0.19+power*0.11)+(i*0.61803398875)%1)%1,path=particlePaths[side];if(path){const v=path.getPoint(q),spread=0.035+q*(0.09+divergence*0.1);flowPositions[i*3]=v.x+Math.sin(i*7.1+t*2)*spread;flowPositions[i*3+1]=v.y;flowPositions[i*3+2]=v.z+Math.cos(i*4.7+t*1.7)*spread;}}flowGeo.attributes.position.needsUpdate=true;diskHotspot.intensity=30+power*12;jetLight.intensity=12+power*8;});
       camera.position.set(0,7.8,14.8);
     } else if (variant === "gravitational-lensing") {
-      const lens=blackHole(0.76);scene.add(lens);const lensDisk=accretionDisk(0.96,2.05);lensDisk.rotation.x=Math.PI/2.12;\n       const einstein=ring(1.24,0.055,0xffd49b,0.92);einstein.rotation.x=Math.PI/2.15;const outerEinstein=ring(1.43,0.018,0x70cfff,0.45);outerEinstein.rotation.x=Math.PI/2.15;
+      const lens=blackHole(0.76);scene.add(lens);const lensDisk=accretionDisk(0.96,2.05);lensDisk.rotation.x=Math.PI/2.12;
+       const einstein=ring(1.24,0.055,0xffd49b,0.92);einstein.rotation.x=Math.PI/2.15;const outerEinstein=ring(1.43,0.018,0x70cfff,0.45);outerEinstein.rotation.x=Math.PI/2.15;
       const source=new THREE.Group();source.position.set(4.5,0.35,-1.4);source.rotation.y=-0.25;scene.add(source);
        const sourceHalo=ring(0.62,0.012,0xffc58e,0.42);sourceHalo.position.copy(source.position);sourceHalo.rotation.x=0.3;
        const lensedImages:THREE.Mesh[]=[];for(let i=0;i<4;i++){const image=new THREE.Mesh(new THREE.SphereGeometry(0.09,16,12),new THREE.MeshBasicMaterial({color:i%2?0xffe0b4:0x9bdcff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending}));scene.add(image);lensedImages.push(image);}const sourceCount=isLowMemory?360:1250,sourcePos=new Float32Array(sourceCount*3);for(let i=0;i<sourceCount;i++){const r=Math.pow(Math.random(),0.65),a=i*2.39996+r*2.5;sourcePos[i*3]=Math.cos(a)*r;sourcePos[i*3+1]=(Math.random()-0.5)*0.11;sourcePos[i*3+2]=Math.sin(a)*r;}const sg=new THREE.BufferGeometry();sg.setAttribute("position",new THREE.BufferAttribute(sourcePos,3));source.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffc58e,size:isLowMemory?0.05:0.04,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false})));
@@ -953,7 +954,8 @@ export function PhysicsScene3D({
       const observer = ring(0.35, 0.025, 0x72d9ff, 0.9); observer.position.set(4.2, 0.2, 2.1);
       const massGlow = point(0x4a9dff, 42, 14); massGlow.position.set(0, 1, 0);
       animated.push((t) => {
-        const massStrength = THREE.MathUtils.clamp(settings.current.intensity, 0.12, 3.5);\n        (spaceDisk.material as THREE.ShaderMaterial).uniforms.uTime.value=t;spaceDisk.rotation.z=t*.055;
+        const massStrength = THREE.MathUtils.clamp(settings.current.intensity, 0.12, 3.5);
+        (spaceDisk.material as THREE.ShaderMaterial).uniforms.uTime.value=t;spaceDisk.rotation.z=t*.055;
         const observerRadius = THREE.MathUtils.clamp(settings.current.eccentricity, 1.05, 20);
         const impact = THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.1, 1);
         const depthScale = 0.55 + massStrength * 0.92;
