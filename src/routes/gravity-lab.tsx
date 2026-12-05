@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "@/components/lab/PageHeader";
+import { GravityLab } from "@/components/experiments/GravityLab";
+
 export const Route = createFileRoute("/gravity-lab")({
-  head: () => ({ meta: [{ title: "Gravity Lab · Spacetime Lab" }, { name: "description", content: "Escape velocity, orbits and gravitational time dilation around compact masses." }, { property: "og:title", content: "Gravity Lab · Spacetime Lab" }, { property: "og:description", content: "Escape velocity, orbits and gravitational time dilation around compact masses." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: () => <div className="p-6 sm:p-10"><PageHeader index="02" title="Gravity Lab" kicker="Module">Escape velocity, orbits and gravitational time dilation around compact masses.</PageHeader></div>,
+  head: () => ({
+    meta: [
+      { title: "Гравитационная лаборатория · SPACETIME LAB" },
+      { name: "description", content: "Интерактивный опыт: массы, расстояние, сила тяготения и рассчитанные орбиты двух тел." },
+      { property: "og:title", content: "Гравитационная лаборатория · SPACETIME LAB" },
+      { property: "og:description", content: "Изменяйте массы и расстояние, рассчитывайте силу и наблюдайте орбиты." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: GravityLab,
 });

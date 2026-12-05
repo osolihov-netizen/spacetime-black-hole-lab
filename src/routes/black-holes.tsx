@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "@/components/lab/PageHeader";
+import { BlackHoleLab } from "@/components/experiments/BlackHoleLab";
+
 export const Route = createFileRoute("/black-holes")({
-  head: () => ({ meta: [{ title: "Black Holes · Spacetime Lab" }, { name: "description", content: "Mass classes, horizons and the innermost stable orbit versus spin." }, { property: "og:title", content: "Black Holes · Spacetime Lab" }, { property: "og:description", content: "Mass classes, horizons and the innermost stable orbit versus spin." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: () => <div className="p-6 sm:p-10"><PageHeader index="03" title="Black Holes" kicker="Module">Mass classes, horizons and the innermost stable orbit versus spin.</PageHeader></div>,
+  head: () => ({
+    meta: [
+      { title: "Чёрные дыры · SPACETIME LAB" },
+      { name: "description", content: "Интерактивные расчёты горизонта Керра, ISCO, температуры Хокинга и времени испарения." },
+      { property: "og:title", content: "Чёрные дыры · SPACETIME LAB" },
+      { property: "og:description", content: "Исследуйте, как масса и вращение меняют характеристики чёрной дыры." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: BlackHoleLab,
 });

@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { C, M_SUN, YEAR } from "@/lib/physics";
+import {
+  casimirForce,
+  casimirPressure,
+  circularOrbitSpeed,
+  firstInterferenceMinimum,
+  fringeSpacing,
+  interferenceIntensity,
+  newtonianForce,
+  orbitalPeriod,
+  relativityState,
+  solveKepler,
+} from "@/lib/experiments";
+
+describe("гравитационный опыт", () => {
+  it("даёт силу 6,6743e11 Н для масс 1e20 и 1e30 кг на расстоянии 1e9 м", () => {
+    expect(newtonianForce(1e20, 1e30, 1e9)).toBeCloseTo(6.6743e11, 6);
+  });
+  it("даёт земной круговой период около одного года", () => {
+    expect(orbitalPeriod(1.495978707e11, 5.9722e24, M_SUN) / YEAR).toBeCloseTo(1, 2);
+  });
+  it("даёт круговую скорость Земли около 29,8 км/с", () => {
+    expect(circularOrbitSpeed(5.9722e24, M_SUN, 1.495978707e11)).toBeCloseTo(29785, -2);
+  });
+  it("решает уравнение Кеплера при большом эксцентриситете", () => {
+    const E = solveKepler(1.2, 0.8);
+    expect(E - 0.8 * Math.sin(E)).toBeCloseTo(1.2, 10);
+  });
+  it("отклоняет нулевое расстояние", () => {
+    expect(() => newtonianForce(1, 1, 0)).toThrow(RangeError);
+  });
+});
+
+describe("эффект Казимира", () => {
+  it("даёт давление -1,301e-3 Па на расстоянии 1 мкм", () => {
+    expect(casimirPressure(1e-6)).toBeCloseTo(-1.301e-3, 5);
+  });
+  it("сила притяжения растёт по модулю как 1/a^4", () => {
+    expect(Math.abs(casimirForce(1e-7, 1e-4) / casimirForce(1e-6, 1e-4))).toBeCloseTo(1e4, 8);
+    expect(casimirForce(1e-7, 1e-4)).toBeLessThan(0);
+  });
+});
+
+describe("специальная теория относительности", () => {
+  it("при 0,6c даёт γ=1,25, 1,25 с координатного времени и длину 8 м из 10 м", () => {
+    const result = relativityState(0.6, 10, 1000);
+    expect(result.gamma).toBeCloseTo(1.25, 10);
+    expect(result.coordinateTime).toBeCloseTo(1.25, 10);
+    expect(result.movingLength).toBeCloseTo(8, 10);
+  });
+  it("кинетическая энергия равна (γ-1)mc²", () => {
+    const result = relativityState(0.6, 10, 2);
+    expect(result.kineticEnergy).toBeCloseTo(0.5 * C ** 2, 8);
+  });
+  it("запрещает скорость света и сверхсветовую скорость", () => {
+    expect(() => relativityState(1, 10, 1)).toThrow(RangeError);
+    expect(() => relativityState(1.01, 10, 1)).toThrow(RangeError);
+  });
+});
+
+describe("двухщелевой опыт", () => {
+  it("даёт ширину полосы 11 мм для λ=550 нм, L=1 м и d=50 мкм", () => {
+    expect(fringeSpacing(550e-9, 50e-6, 1)).toBeCloseTo(0.011, 10);
+  });
+  it("интенсивность максимальна в центре и равна нулю на первой темной полосе", () => {
+    expect(interferenceIntensity(0, 550e-9, 50e-6, 0, 1)).toBeCloseTo(1, 10);
+    expect(interferenceIntensity(0.0055, 550e-9, 50e-6, 0, 1)).toBeCloseTo(0, 4);
+  });
+  it("первый минимум соответствует малому углу λ/d", () => {
+    expect(firstInterferenceMinimum(550e-9, 50e-6)).toBeCloseTo(0.011, 3);
+  });
+});

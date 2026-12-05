@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "@/components/lab/PageHeader";
+import { InterferenceLab } from "@/components/experiments/InterferenceLab";
+
 export const Route = createFileRoute("/experiments")({
-  head: () => ({ meta: [{ title: "Experiments · Spacetime Lab" }, { name: "description", content: "Preset simulator configurations to compare spin, mass and lensing." }, { property: "og:title", content: "Experiments · Spacetime Lab" }, { property: "og:description", content: "Preset simulator configurations to compare spin, mass and lensing." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: () => <div className="p-6 sm:p-10"><PageHeader index="06" title="Experiments" kicker="Module">Preset simulator configurations to compare spin, mass and lensing.</PageHeader></div>,
+  head: () => ({
+    meta: [
+      { title: "Собственный эксперимент · SPACETIME LAB" },
+      { name: "description", content: "Двухщелевой опыт с настройкой волны и щелей, запуском и накоплением интерференционной картины." },
+      { property: "og:title", content: "Собственный эксперимент · SPACETIME LAB" },
+      { property: "og:description", content: "Запускайте регистрацию событий и исследуйте интерференцию двух щелей." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: InterferenceLab,
 });

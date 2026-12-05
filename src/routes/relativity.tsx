@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "@/components/lab/PageHeader";
+import { RelativityLab } from "@/components/experiments/RelativityLab";
+
 export const Route = createFileRoute("/relativity")({
-  head: () => ({ meta: [{ title: "Relativity · Spacetime Lab" }, { name: "description", content: "Lorentz factor, time dilation and length contraction at high speed." }, { property: "og:title", content: "Relativity · Spacetime Lab" }, { property: "og:description", content: "Lorentz factor, time dilation and length contraction at high speed." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: () => <div className="p-6 sm:p-10"><PageHeader index="05" title="Relativity" kicker="Module">Lorentz factor, time dilation and length contraction at high speed.</PageHeader></div>,
+  head: () => ({
+    meta: [
+      { title: "Теория относительности · SPACETIME LAB" },
+      { name: "description", content: "Фактор Лоренца, замедление времени, сокращение длины и энергия при скорости ниже скорости света." },
+      { property: "og:title", content: "Теория относительности · SPACETIME LAB" },
+      { property: "og:description", content: "Управляйте скоростью тела и сравнивайте время, длину и энергию." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: RelativityLab,
 });

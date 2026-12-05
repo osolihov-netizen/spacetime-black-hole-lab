@@ -1,0 +1,150 @@
+import { C, G, HBAR } from "@/lib/physics";
+
+export interface OrbitState {
+  period: number;
+  eccentricAnomaly: number;
+  relativeX: number;
+  relativeY: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+export function assertPositive(value: number, name: string): void {
+  if (!Number.isFinite(value) || value <= 0) throw new RangeError(`${name} must be finite and positive`);
+}
+
+export function newtonianForce(m1: number, m2: number, distance: number): number {
+  assertPositive(m1, "m1");
+  assertPositive(m2, "m2");
+  assertPositive(distance, "distance");
+  return (G * m1 * m2) / distance ** 2;
+}
+
+export function orbitalPeriod(semiMajorAxis: number, m1: number, m2: number): number {
+  assertPositive(semiMajorAxis, "semiMajorAxis");
+  assertPositive(m1, "m1");
+  assertPositive(m2, "m2");
+  return 2 * Math.PI * Math.sqrt(semiMajorAxis ** 3 / (G * (m1 + m2)));
+}
+
+export function circularOrbitSpeed(m1: number, m2: number, distance: number): number {
+  assertPositive(m1, "m1");
+  assertPositive(m2, "m2");
+  assertPositive(distance, "distance");
+  return Math.sqrt((G * (m1 + m2)) / distance);
+}
+
+/** Solve Kepler's equation M = E - e sin(E) for an elliptical orbit. */
+export function solveKepler(meanAnomaly: number, eccentricity: number): number {
+  if (eccentricity < 0 || eccentricity >= 1) throw new RangeError("eccentricity must be in [0, 1)");
+  const M = Math.atan2(Math.sin(meanAnomaly), Math.cos(meanAnomaly));
+  let E = eccentricity < 0.8 ? M : Math.PI * Math.sign(M || 1);
+  for (let i = 0; i < 16; i += 1) {
+    const next = E - (E - eccentricity * Math.sin(E) - M) / (1 - eccentricity * Math.cos(E));
+    if (Math.abs(next - E) < 1e-12) return next;
+    E = next;
+  }
+  return E;
+}
+
+/** Exact Newtonian two-body positions around the barycentre. */
+export function orbitState(time: number, semiMajorAxis: number, eccentricity: number, m1: number, m2: number): OrbitState {
+  const period = orbitalPeriod(semiMajorAxis, m1, m2);
+  const E = solveKepler((2 * Math.PI * time) / period, eccentricity);
+  const relativeX = semiMajorAxis * (Math.cos(E) - eccentricity);
+  const relativeY = semiMajorAxis * Math.sqrt(1 - eccentricity ** 2) * Math.sin(E);
+  const totalMass = m1 + m2;
+  return {
+    period,
+    eccentricAnomaly: E,
+    relativeX,
+    relativeY,
+    x1: (-m2 / totalMass) * relativeX,
+    y1: (-m2 / totalMass) * relativeY,
+    x2: (m1 / totalMass) * relativeX,
+    y2: (m1 / totalMass) * relativeY,
+  };
+}
+
+/** Attractive Casimir pressure between ideal parallel conducting plates at T=0. */
+export function casimirPressure(distance: number): number {
+  assertPositive(distance, "distance");
+  return -(Math.PI ** 2 * HBAR * C) / (240 * distance ** 4);
+}
+
+export function casimirForce(distance: number, area: number): number {
+  assertPositive(area, "area");
+  return casimirPressure(distance) * area;
+}
+
+/** Casimir energy per unit area relative to infinitely separated plates. */
+export function casimirEnergyPerArea(distance: number): number {
+  assertPositive(distance, "distance");
+  return -(Math.PI ** 2 * HBAR * C) / (720 * distance ** 3);
+}
+
+export interface RelativityState {
+  beta: number;
+  gamma: number;
+  coordinateTime: number;
+  movingLength: number;
+  totalEnergy: number;
+  kineticEnergy: number;
+}
+
+export function relativityState(beta: number, restLength: number, restMass: number, properTime = 1): RelativityState {
+  if (!Number.isFinite(beta) || beta < 0 || beta >= 1) throw new RangeError("beta must be in [0, 1)");
+  assertPositive(restLength, "restLength");
+  assertPositive(restMass, "restMass");
+  assertPositive(properTime, "properTime");
+  const gamma = 1 / Math.sqrt(1 - beta ** 2);
+  return {
+    beta,
+    gamma,
+    coordinateTime: properTime * gamma,
+    movingLength: restLength / gamma,
+    totalEnergy: gamma * restMass * C ** 2,
+    kineticEnergy: (gamma - 1) * restMass * C ** 2,
+  };
+}
+
+export function fringeSpacing(wavelength: number, slitSeparation: number, screenDistance: number): number {
+  assertPositive(wavelength, "wavelength");
+  assertPositive(slitSeparation, "slitSeparation");
+  assertPositive(screenDistance, "screenDistance");
+  return (wavelength * screenDistance) / slitSeparation;
+}
+
+/** Far-field double-slit intensity with a single-slit diffraction envelope, normalized to 1. */
+export function interferenceIntensity(y: number, wavelength: number, slitSeparation: number, slitWidth: number, screenDistance: number): number {
+  assertPositive(wavelength, "wavelength");
+  assertPositive(slitSeparation, "slitSeparation");
+  if (!Number.isFinite(slitWidth) || slitWidth < 0) throw new RangeError("slitWidth must be finite and non-negative");
+  assertPositive(screenDistance, "screenDistance");
+  const theta = Math.atan2(y, screenDistance);
+  const phase = (Math.PI * slitSeparation * Math.sin(theta)) / wavelength;
+  const envelopeArg = (Math.PI * slitWidth * Math.sin(theta)) / wavelength;
+  const sinc = Math.abs(envelopeArg) < 1e-12 ? 1 : Math.sin(envelopeArg) / envelopeArg;
+  return Math.cos(phase) ** 2 * sinc ** 2;
+}
+
+export function firstInterferenceMinimum(wavelength: number, slitSeparation: number): number {
+  assertPositive(wavelength, "wavelength");
+  assertPositive(slitSeparation, "slitSeparation");
+  const ratio = wavelength / slitSeparation;
+  return ratio <= 1 ? Math.asin(ratio) : Number.NaN;
+}
+
+/** Deterministic PRNG so resetting an experiment reproduces its initial conditions. */
+export function createRandom(seed: number): () => number {
+  let value = seed >>> 0;
+  return () => {
+    value += 0x6d2b79f5;
+    let t = value;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

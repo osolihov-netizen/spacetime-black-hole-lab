@@ -1,27 +1,73 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
 import { SimViewport } from "@/components/sim/SimViewport";
 import { Telemetry } from "@/components/sim/Telemetry";
 import { ControlPanel } from "@/components/sim/ControlPanel";
+import { FormulaPanel } from "@/components/lab/ExperimentUI";
+
+const MODULES = [
+  { to: "/gravity-lab", index: "02", title: "Гравитационная лаборатория", description: "Сила Ньютона и движение двух масс вокруг центра масс." },
+  { to: "/black-holes", index: "03", title: "Чёрные дыры", description: "Горизонт Керра, ISCO и оценки хокинговского испарения." },
+  { to: "/quantum-vacuum", index: "04", title: "Квантовый вакуум", description: "Притяжение идеальных пластин вследствие эффекта Казимира." },
+  { to: "/relativity", index: "05", title: "Теория относительности", description: "Часы, длина и энергия тела при скорости ниже c." },
+  { to: "/experiments", index: "06", title: "Собственный эксперимент", description: "Двухщелевая интерференция и накопление отдельных событий." },
+] as const;
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Spacetime Lab — Live Black Hole Simulation" }, { name: "description", content: "A live, simplified WebGL simulation of a black hole with lensing and an accretion disk." }, { property: "og:title", content: "Spacetime Lab" }, { property: "og:description", content: "Live black hole simulation with lensing and an accretion disk." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({
+    meta: [
+      { title: "SPACETIME LAB — интерактивная лаборатория чёрных дыр" },
+      { name: "description", content: "Живая симуляция чёрной дыры и интерактивные опыты по гравитации, квантовому вакууму и относительности." },
+      { property: "og:title", content: "SPACETIME LAB" },
+      { property: "og:description", content: "Живая симуляция чёрной дыры и научные эксперименты с реальными расчётами." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
 function Index() {
   return (
-    <section className="relative lg:h-[calc(100svh-3.5rem)] lg:min-h-[640px]">
-      <div className="relative h-[62svh] min-h-[380px] lg:absolute lg:inset-0 lg:h-auto">
-        <SimViewport />
-        <div className="pointer-events-none absolute left-6 top-6">
-          <div className="label-caps text-primary">Object 01 · Rotating black hole (simplified)</div>
-          <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight">Event Horizon Visualizer</h1>
+    <>
+      <section className="relative lg:h-[calc(100svh-3.5rem)] lg:min-h-[640px]">
+        <div className="relative h-[62svh] min-h-[380px] lg:absolute lg:inset-0 lg:h-auto">
+          <SimViewport />
+          <div className="pointer-events-none absolute left-6 top-6">
+            <div className="label-caps text-primary">Объект 01 · Вращающаяся чёрная дыра (упрощённая модель)</div>
+            <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight">Визуализатор горизонта событий</h1>
+          </div>
         </div>
-      </div>
-      <div className="grid gap-3 p-4 lg:contents">
-        <Telemetry className="lg:absolute lg:right-6 lg:top-6 lg:w-72" />
-        <ControlPanel className="lg:absolute lg:bottom-6 lg:right-6 lg:w-80" />
-      </div>
-    </section>
+        <div className="grid gap-3 p-4 lg:contents">
+          <Telemetry className="lg:absolute lg:right-6 lg:top-6 lg:w-72" />
+          <ControlPanel className="lg:absolute lg:bottom-6 lg:right-6 lg:w-80" />
+        </div>
+      </section>
+      <section className="border-t border-glass-border p-6 sm:p-10" aria-labelledby="modules-title">
+        <div className="mb-6 max-w-2xl">
+          <div className="label-caps text-primary">Исследовательские модули</div>
+          <h2 id="modules-title" className="font-display mt-2 text-2xl font-semibold">Проверяйте законы физики параметрами</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Каждый опыт пересчитывает физические величины в единицах СИ и меняет визуализацию в соответствии с выбранной моделью.</p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          {MODULES.map((module) => (
+            <Link key={module.to} to={module.to} className="glass group rounded-xl p-4 transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring">
+              <div className="flex items-center justify-between"><span className="font-mono text-xs text-primary">{module.index}</span><ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden /></div>
+              <h3 className="mt-6 font-display text-base font-medium">{module.title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{module.description}</p>
+            </Link>
+          ))}
+        </div>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <FormulaPanel title="Гравитационный масштаб" formula="r_s = 2GM / c²">
+            r_s — радиус Шварцшильда в метрах, G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², M — масса в килограммах, c = 299 792 458 м/с. Для вращающейся дыры внешний горизонт дополнительно зависит от a*.
+          </FormulaPanel>
+          <section className="glass rounded-xl p-5">
+            <h2 className="label-caps text-primary">Границы модели</h2>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Главная сцена использует художественное лучевое приближение для линзирования и аккреционного диска. Она не решает уравнения Эйнштейна численно и не воспроизводит полный спектр излучения. Численные радиусы и орбиты рассчитываются отдельно по указанным формулам Керра.</p>
+          </section>
+        </div>
+      </section>
+    </>
   );
 }
