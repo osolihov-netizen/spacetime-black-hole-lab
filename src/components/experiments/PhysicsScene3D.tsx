@@ -525,8 +525,10 @@ export function PhysicsScene3D({
       const clockHubB = sphere(0.09, 0xffe3bd, 0.2, 0, 0xffa64d);
       clockHubA.position.set(-3.4, -0.55, 0.02);
       clockHubB.position.set(3.4, -0.55, 0.02);
-      const handA = makeLine([new THREE.Vector3(-3.4, -0.55, 0.06), new THREE.Vector3(-3.4, 0.02, 0.06)], 0xeaf8ff, 0.95);
-      const handB = makeLine([new THREE.Vector3(3.4, -0.55, 0.06), new THREE.Vector3(3.4, 0.02, 0.06)], 0xffd29a, 0.95);
+      const handA = makeLine([new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, 0.57, 0.06)], 0xeaf8ff, 0.95);
+      const handB = makeLine([new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, 0.57, 0.06)], 0xffd29a, 0.95);
+      handA.position.set(-3.4, -0.55, 0);
+      handB.position.set(3.4, -0.55, 0);
       scene.add(handA, handB);
       animated.push((t) => { const v = Math.min(0.995, Math.max(0, settings.current.beta)); ship.position.x = 1.7 + Math.sin(t * 0.3) * 0.12; ship.position.z = -0.2; labClock.rotation.z = -t; shipClock.rotation.z = -t * Math.sqrt(1 - v * v); handA.rotation.z = -t; handB.rotation.z = -t * Math.sqrt(1 - v * v); engineGlow.scale.set(0.8 + v * 0.5, 0.8 + v * 0.5, 0.72 + 0.45 * Math.sin(t * 8)); (engineGlow.material as THREE.MeshBasicMaterial).opacity = 0.24 + v * 0.42; warpHalo.rotation.z = t * (0.2 + v); warpHalo.scale.setScalar(0.82 + 0.1 * Math.sin(t * 2.2)); streaks.forEach((s, i) => { const p = s.geometry.attributes.position as THREE.BufferAttribute; const z = ((t * (1 + v * 7) + i * 0.31) % 10) - 10; p.setZ(0, z - 5); p.setZ(1, z); p.needsUpdate = true; }); });
       camera.position.set(0, 2.6, 10);
