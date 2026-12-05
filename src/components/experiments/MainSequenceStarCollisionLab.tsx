@@ -58,7 +58,7 @@ export function MainSequenceStarCollisionLab() {
           <RunControls running={running} onToggle={() => { if (collided) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Гравитационное сближение" footer="Движение рассчитано как радиальное падение двух тел из состояния покоя в ньютоновской модели; ход анимации условно ускорен и не является физическим временем. Радиусы звёзд оценены законом R/R☉ ≈ (M/M☉)^0,8. Реальный исход зависит от углового момента, вращения, магнитных полей, потери массы и гидродинамики; общий остаток здесь схематический.">
-          <PhysicsScene3D variant="star-collision" />
+          <PhysicsScene3D variant="star-collision" progress={progress} intensity={1.2} />
           <div className="mt-3 text-xs text-muted-foreground">Ход сценария: <span className="font-mono text-foreground">{(progress * 100).toFixed(1)}%</span> · скорость сближения: <span className="font-mono text-foreground">{(speed / 1000).toFixed(1)} км/с</span></div>
         </VisualizationPanel>
       </div>
