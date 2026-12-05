@@ -69,6 +69,7 @@ export interface FileRoutesByTo {
   '/gravity-lab': typeof GravityLabRoute
   '/quantum-vacuum': typeof QuantumVacuumRoute
   '/relativity': typeof RelativityRoute
+  '/general-relativity': typeof GeneralRelativityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -78,6 +79,7 @@ export interface FileRoutesById {
   '/gravity-lab': typeof GravityLabRoute
   '/quantum-vacuum': typeof QuantumVacuumRoute
   '/relativity': typeof RelativityRoute
+  '/general-relativity': typeof GeneralRelativityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
