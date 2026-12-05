@@ -16,6 +16,9 @@ import {
   circularBinaryInspiralTime,
   circularBinarySeparationAtProgress,
   circularBinaryWaveFrequency,
+  tidalAccelerationAcrossStar,
+  tidalDisruptionRadius,
+  tidalToSelfGravityRatio,
 } from "@/lib/experiments";
 
 describe("гравитационный опыт", () => {
@@ -124,3 +127,19 @@ describe("двойная нейтронная звезда", () => {
   });
 });
 
+
+describe("приливное разрушение звезды", () => {
+  it("радиус приливного разрушения масштабируется как кубический корень массы", () => {
+    const rt = tidalDisruptionRadius(1e6 * M_SUN, M_SUN, 6.957e8);
+    expect(tidalDisruptionRadius(8e6 * M_SUN, M_SUN, 6.957e8) / rt).toBeCloseTo(2, 10);
+  });
+  it("приливное ускорение растёт как обратный куб расстояния", () => {
+    const a = tidalAccelerationAcrossStar(1e6 * M_SUN, 6.957e8, 1e11);
+    const b = tidalAccelerationAcrossStar(1e6 * M_SUN, 6.957e8, 5e10);
+    expect(b / a).toBeCloseTo(8, 10);
+  });
+  it("отношение приливного ускорения к самогравитации равно двум на оценочном радиусе", () => {
+    const rt = tidalDisruptionRadius(1e6 * M_SUN, M_SUN, 6.957e8);
+    expect(tidalToSelfGravityRatio(1e6 * M_SUN, M_SUN, 6.957e8, rt)).toBeCloseTo(2, 10);
+  });
+});
