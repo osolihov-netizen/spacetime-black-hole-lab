@@ -14,8 +14,8 @@ import {
 } from "@/lib/experiments";
 
 describe("гравитационный опыт", () => {
-  it("даёт силу 6,6743e11 Н для масс 1e20 и 1e30 кг на расстоянии 1e9 м", () => {
-    expect(newtonianForce(1e20, 1e30, 1e9)).toBeCloseTo(6.6743e11, 6);
+  it("даёт силу 6,6743e21 Н для масс 1e20 и 1e30 кг на расстоянии 1e9 м", () => {
+    expect(newtonianForce(1e20, 1e30, 1e9)).toBeCloseTo(6.6743e21, 6);
   });
   it("даёт земной круговой период около одного года", () => {
     expect(orbitalPeriod(1.495978707e11, 5.9722e24, M_SUN) / YEAR).toBeCloseTo(1, 2);
