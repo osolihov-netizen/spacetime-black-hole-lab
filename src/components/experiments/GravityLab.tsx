@@ -4,6 +4,7 @@ import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel }
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { circularOrbitSpeed, newtonianForce, orbitalPeriod, orbitState } from "@/lib/experiments";
 import { M_SUN, formatDuration, formatLength, formatSci } from "@/lib/physics";
+import { BinaryNeutronStarLab } from "@/components/experiments/BinaryNeutronStarLab";
 
 const DEFAULTS = { logM1: Math.log10(5.9722e24), logM2: Math.log10(M_SUN), logDistance: Math.log10(1.495978707e11), eccentricity: 0.2, daysPerSecond: 20 };
 const MAX_DISTANCE = 5e11;
@@ -83,6 +84,7 @@ export function GravityLab() {
       <FormulaPanel title="Закон всемирного тяготения" formula="F(t) = G·m₁·m₂ / r(t)²">
         G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², массы — в килограммах, r(t) — мгновенное расстояние между телами в метрах. Для эллиптической орбиты r меняется со временем; большая полуось a используется для вычисления периода:  T = 2π√(a³/(G(m₁+m₂))). Это ньютоновская модель без релятивистских поправок и возмущений от других тел.
       </FormulaPanel>
+      <BinaryNeutronStarLab />
     </div>
   );
 }
