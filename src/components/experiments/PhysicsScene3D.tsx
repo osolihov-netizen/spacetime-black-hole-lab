@@ -159,7 +159,7 @@ export function PhysicsScene3D({
       uRes: { value: new THREE.Vector2(initialWidth, height) },
       uTime: { value: 0 }, uSimT: { value: 0 },
       uCamPos: { value: new THREE.Vector3() }, uCamRot: { value: new THREE.Matrix3() },
-      uFov: { value: Math.tan(THREE.MathUtils.degToRad(21)) },
+      uFov: { value: 0.9 },
       uHorizon: { value: 1 }, uDiskIn: { value: 3 }, uDiskOut: { value: 14 },
       uSpin: { value: 0.35 }, uLensing: { value: 1 }, uGrid: { value: 0 },
       uSteps: { value: isLowMemory ? 88 : 160 },
@@ -1198,6 +1198,8 @@ export function PhysicsScene3D({
       });
       camera.position.set(0,5.2,13.2);
     }
+
+    if (overviewRaymarch) { camera.fov = 2 * Math.atan(0.9) * 180 / Math.PI; camera.updateProjectionMatrix(); }
 
     let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
     let cameraRadius = camera.position.length();
