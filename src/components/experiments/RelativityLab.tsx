@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
@@ -48,12 +49,30 @@ export function RelativityLab() {
           <PhysicsScene3D variant="relativity" beta={beta} />
         </VisualizationPanel>
       </div>
+      <Panel title="Сравнение двух систем отсчёта — один и тот же эксперимент">
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-sky-400/30 bg-sky-400/5 p-4">
+            <div className="label-caps text-sky-300">Наблюдатель A · лаборатория</div>
+            <div className="mt-2 text-sm text-muted-foreground">Часы покоятся относительно лаборатории. Это выбранная система отсчёта, а не абсолютный покой Вселенной.</div>
+            <div className="mt-3 font-mono text-2xl text-foreground">{time.toFixed(2)} с</div>
+            <div className="text-xs text-muted-foreground">Время лабораторных часов</div>
+          </div>
+          <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+            <div className="label-caps text-amber-300">Наблюдатель B · корабль</div>
+            <div className="mt-2 text-sm text-muted-foreground">Часы движутся мимо лаборатории со скоростью {formatSci(beta * 100, 4)}% скорости света.</div>
+            <div className="mt-3 font-mono text-2xl text-foreground">{properTime.toFixed(2)} с</div>
+            <div className="text-xs text-muted-foreground">Собственное время на корабле</div>
+          </div>
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Сравнение делается между одними и теми же событиями в выбранной системе A. За {time.toFixed(2)} с лабораторного времени часы корабля накопили {properTime.toFixed(2)} с. Разница составляет {(time - properTime).toFixed(2)} с. Если изменить систему отсчёта, координатные описания изменятся; измеренное собственное время вдоль каждой траектории остаётся физически определённым.</p>
+      </Panel>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ValueCard label="Фактор Лоренца γ" value={result ? formatSci(result.gamma, 5) : "—"} note="Безразмерный коэффициент." />
         <ValueCard label="1 с собственного времени" value={result ? formatSci(result.coordinateTime, 5) : "—"} unit="с" note="Столько пройдёт у неподвижного наблюдателя." />
         <ValueCard label="Полная энергия E" value={result ? formatSci(result.totalEnergy) : "—"} unit="Дж" note="E = γm₀c²." />
         <ValueCard label="Кинетическая энергия K" value={result ? formatSci(result.kineticEnergy) : "—"} unit="Дж" note="K = (γ−1)m₀c²; энергия покоя не входит." />
       </div>
+      <ExperimentGuide title="Относительно чего замедляется время?" reference="Сравниваем две системы отсчёта: A — лаборатория, где часы покоятся; B — корабль, движущийся мимо лаборатории со скоростью v. Сравниваем часы после встречи и синхронизации по процедуре Эйнштейна." observe="При росте v/c фактор γ растёт. За один и тот же интервал лабораторного времени движущиеся часы между встречами накапливают меньше собственного времени; сокращение длины измеряется лабораторией вдоль движения." mechanism="Пространство и время связаны преобразованиями Лоренца. Скорость света одинакова для инерциальных наблюдателей, поэтому координаты событий и интервалы времени преобразуются не по формулам Галилея." limits="Одна система не является абсолютно неподвижной. Для сравнения часов, которые разошлись и снова встретились, нужно учитывать траектории и этапы разгона/разворота; простая формула здесь описывает равномерное движение между событиями." />
       <FormulaPanel title="Лоренцевы преобразования" formula="γ = 1 / √(1−v²/c²) · Δt = γΔτ · L = L₀/γ">
         v — скорость относительно выбранной инерциальной системы (м/с), Δτ — собственное время, L₀ — собственная длина вдоль движения. Энергия рассчитана для заданной массы покоя; поперечная длина равна исходной. При v → c величины γ и энергия неограниченно растут, поэтому v ≥ c запрещена.
       </FormulaPanel>

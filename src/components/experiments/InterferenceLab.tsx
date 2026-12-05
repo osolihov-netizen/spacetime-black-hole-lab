@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { createRandom, firstInterferenceMinimum, fringeSpacing, interferenceIntensity } from "@/lib/experiments";
@@ -172,6 +173,7 @@ export function InterferenceLab() {
         <ValueCard label="Первый минимум θ₁" value={formatSci(firstInterferenceMinimum(wavelength, separation) * 180 / Math.PI)} unit="°" note="Точное значение arcsin(λ/d)." />
         <ValueCard label="Ширина центрального максимума" value={formatSci(2 * spacing)} unit="м" note="Расстояние между первыми тёмными полосами в параксиальном приближении." />
       </div>
+      <ExperimentGuide title="Откуда берётся интерференционная картина?" reference="Сравниваем волны, прошедшие по двум путям, в точке наблюдения на экране." observe="Перемещайте экран или меняйте разность хода: яркие максимумы возникают при согласованных фазах, минимумы — при противофазе." mechanism="Амплитуды вероятностей складываются до вычисления вероятности. Поэтому фаза и разность хода меняют распределение попаданий." limits="Визуальная модель показывает идеализированную установку; реальные источники, детекторы и окружение могут влиять на когерентность." />
       <FormulaPanel title="Дифракция и интерференция" formula={observePath ? "I(y) ∝ sinc²(πb sinθ/λ)" : "I(y) = I₀ cos²(πd sinθ/λ) · sinc²(πb sinθ/λ)"}>
         θ = arctan(y/L), sinc(x) = sin(x)/x, λ — длина волны, d — расстояние между центрами щелей, b — ширина щели, L — расстояние до экрана. Без измерения пути присутствует множитель cos²; при регистрации пути он исчезает, остаётся однощелевая огибающая. Для малых углов Δy = λL/d. Это идеализированная модель когерентного источника и дальней зоны.
       </FormulaPanel>

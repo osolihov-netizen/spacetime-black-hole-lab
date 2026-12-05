@@ -82,8 +82,7 @@ export function PhysicsScene3D({
     const initialWidth = Math.max(1, root.clientWidth);
     // Render at up to 3840 internal pixels across the viewport. Cap the scale
     // factor to avoid excessive GPU memory use on narrow/high-DPI displays.
-    const targetPixelRatio = Math.min(3.5, 3840 / initialWidth);
-    renderer.setPixelRatio(Math.min(3.5, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
+    renderer.setPixelRatio(Math.min(2, Math.max(1, window.devicePixelRatio || 1)));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = true;
@@ -102,7 +101,7 @@ export function PhysicsScene3D({
     const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
     key.position.set(5, 9, 7);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 40;
     key.shadow.bias = -0.00008;
@@ -514,7 +513,23 @@ export function PhysicsScene3D({
         const line = makeLine([new THREE.Vector3(x, y, -10), new THREE.Vector3(x, y, -2)], PALETTE.cyan, 0.45);
         scene.add(line); streaks.push(line);
       }
-      animated.push((t) => { const v = Math.min(0.995, Math.max(0, settings.current.beta)); ship.position.x = Math.sin(t * 0.3) * 0.2; ship.position.z = -0.2; engineGlow.scale.set(0.8 + v * 0.5, 0.8 + v * 0.5, 0.72 + 0.45 * Math.sin(t * 8)); (engineGlow.material as THREE.MeshBasicMaterial).opacity = 0.24 + v * 0.42; warpHalo.rotation.z = t * (0.2 + v); warpHalo.scale.setScalar(0.82 + 0.1 * Math.sin(t * 2.2)); streaks.forEach((s, i) => { const p = s.geometry.attributes.position as THREE.BufferAttribute; const z = ((t * (1 + v * 7) + i * 0.31) % 10) - 10; p.setZ(0, z - 5); p.setZ(1, z); p.needsUpdate = true; }); });
+      // Two explicit reference frames: a laboratory clock and a clock carried by the ship.
+      const labMarker = sphere(0.24, 0x7bdcff, 0.2, 0.25, 0x176a9d);
+      labMarker.position.set(-3.4, -0.55, 0);
+      const labClock = ring(0.72, 0.035, PALETTE.cyan, 0.9);
+      labClock.position.set(-3.4, -0.55, 0);
+      const shipClock = ring(0.72, 0.035, PALETTE.amber, 0.9);
+      shipClock.position.set(3.4, -0.55, 0);
+      const clockHubA = sphere(0.09, 0xeaf8ff, 0.2, 0, 0x8bdcff);
+      const clockHubB = sphere(0.09, 0xffe3bd, 0.2, 0, 0xffa64d);
+      clockHubA.position.set(-3.4, -0.55, 0.02);
+      clockHubB.position.set(3.4, -0.55, 0.02);
+      const handA = makeLine([new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, 0.57, 0.06)], 0xeaf8ff, 0.95);
+      const handB = makeLine([new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, 0.57, 0.06)], 0xffd29a, 0.95);
+      handA.position.set(-3.4, -0.55, 0);
+      handB.position.set(3.4, -0.55, 0);
+      scene.add(handA, handB);
+      animated.push((t) => { const v = Math.min(0.995, Math.max(0, settings.current.beta)); ship.position.x = 1.7 + Math.sin(t * 0.3) * 0.12; ship.position.z = -0.2; labClock.rotation.z = -t; shipClock.rotation.z = -t * Math.sqrt(1 - v * v); handA.rotation.z = -t; handB.rotation.z = -t * Math.sqrt(1 - v * v); engineGlow.scale.set(0.8 + v * 0.5, 0.8 + v * 0.5, 0.72 + 0.45 * Math.sin(t * 8)); (engineGlow.material as THREE.MeshBasicMaterial).opacity = 0.24 + v * 0.42; warpHalo.rotation.z = t * (0.2 + v); warpHalo.scale.setScalar(0.82 + 0.1 * Math.sin(t * 2.2)); streaks.forEach((s, i) => { const p = s.geometry.attributes.position as THREE.BufferAttribute; const z = ((t * (1 + v * 7) + i * 0.31) % 10) - 10; p.setZ(0, z - 5); p.setZ(1, z); p.needsUpdate = true; }); });
       camera.position.set(0, 2.6, 10);
     } else if (variant === "double-slit") {
       const source = sphere(0.24, 0xfff1bd, 0.12, 0, 0xffb94f);
@@ -592,10 +607,16 @@ export function PhysicsScene3D({
     renderer.domElement.addEventListener("wheel", wheel, { passive: false });
 
     let frame = 0;
-    const clock = new THREE.Clock();
+    let inViewport = true;
+    let elapsedTime = 0;
+    let lastFrameTime = performance.now();
     const animate = () => {
+      if (!inViewport) { frame = 0; return; }
       frame = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const now = performance.now();
+      elapsedTime += Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+      const t = elapsedTime;
       stars.rotation.y = t * 0.002;
       (stars.material as THREE.PointsMaterial).opacity = 0.82 + Math.sin(t * 0.55) * 0.08;
       key.intensity = 1.3 + Math.max(0.2, settings.current.intensity) * 0.45;
@@ -606,6 +627,19 @@ export function PhysicsScene3D({
       renderer.render(scene, camera);
     };
     animate();
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      const nextVisible = entries.some(entry => entry.isIntersecting);
+      if (!nextVisible && inViewport) {
+        inViewport = false;
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (nextVisible && !inViewport) {
+        inViewport = true;
+        lastFrameTime = performance.now();
+        animate();
+      }
+    }, { rootMargin: "140px 0px" });
+    visibilityObserver.observe(root);
 
     const resize = () => { const w = Math.max(1, root.clientWidth); camera.aspect = w / height; camera.updateProjectionMatrix(); renderer.setSize(w, height); };
     const observer = new ResizeObserver(resize);
@@ -613,6 +647,7 @@ export function PhysicsScene3D({
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      visibilityObserver.disconnect();
       renderer.domElement.removeEventListener("pointerdown", pointerDown);
       renderer.domElement.removeEventListener("pointermove", pointerMove);
       renderer.domElement.removeEventListener("pointerup", pointerUp);

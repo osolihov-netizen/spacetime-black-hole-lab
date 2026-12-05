@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { PhysicsScene3D as PhysicsScene3DComponent } from "./PhysicsScene3D";
 import { BinaryNeutronStarLab } from "@/components/experiments/BinaryNeutronStarLab";
@@ -60,6 +61,7 @@ export function GravityLab() {
         <ValueCard label="Круговая скорость при a" value={formatSci(circularOrbitSpeed(m1, m2, a))} unit="м/с" note="Скорость сравнения для e = 0." />
         <ValueCard label="Модельное время" value={formatDuration(time)} note={`Ускорение: ${params.daysPerSecond} сут за секунду.`} />
       </div>
+      <ExperimentGuide title="Как понять движение относительно центра масс?" reference="Положение каждого тела сравнивается с общим центром масс системы, а не с произвольной точкой экрана." observe="Изменяйте массы и эксцентриситет: более массивное тело движется по меньшей орбите, а расстояние между телами меняется вдоль эллипса." mechanism="Оба тела притягиваются и ускоряются навстречу друг другу; центр масс остаётся неподвижным в выбранной инерциальной системе при отсутствии внешней силы." limits="Это ньютоновская задача двух тел. Нет влияния третьих тел, приливной диссипации и релятивистских поправок." />
       <FormulaPanel title="Закон всемирного тяготения" formula="F(t) = G·m₁·m₂ / r(t)²">
         G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², массы — в килограммах, r(t) — мгновенное расстояние между телами в метрах. Для эллиптической орбиты r меняется со временем; большая полуось a используется для вычисления периода:  T = 2π√(a³/(G(m₁+m₂))). Это ньютоновская модель без релятивистских поправок и возмущений от других тел.
       </FormulaPanel>

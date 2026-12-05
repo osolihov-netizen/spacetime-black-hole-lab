@@ -1,4 +1,5 @@
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
+import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { MASS_RANGE, simStore, useSimParams } from "@/lib/sim-store";
@@ -49,6 +50,7 @@ export function BlackHoleLab() {
         <ValueCard label="Температура Хокинга" value={formatSci(hawkingTemperature(kg))} unit="К" note="Для невращающейся нейтральной чёрной дыры." />
       </div>
       <ValueCard label="Оценка времени испарения" value={formatDuration(evaporationTime(kg))} note="Фотонная оценка ∝ M³ без учёта других типов частиц и поглощения фонового излучения." />
+      <ExperimentGuide title="Что именно делает чёрную дыру чёрной?" reference="Сравниваем световые пути рядом с компактным объектом и далеко от него; наблюдатель находится далеко от системы и принимает фотоны." observe="Следите за горизонтом, ярким диском и изменением видимого пути света при изменении параметров." mechanism="Гравитация меняет геометрию пространства-времени. Свет движется по нулевым геодезическим; горизонт — граница, изнутри которой будущие световые пути не ведут наружу." limits="Изображение диска и линзирования схематично; оно не заменяет полноценный численный расчёт переноса излучения." />
       <FormulaPanel title="Масштаб и вращение" formula="r_s = 2GM/c² · r_g = GM/c² · r₊ = r_g(1 + √(1−a*²))">
         M — масса (кг), G — гравитационная постоянная, c — скорость света. ISCO вычисляется по точной формуле Бардина для проградной экваториальной орбиты. Температура Хокинга T = ℏc³/(8πGMk_B). Это идеализированная модель изолированной чёрной дыры без аккреционной обратной связи.
       </FormulaPanel>

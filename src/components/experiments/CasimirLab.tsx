@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { casimirEnergyPerArea, casimirForce, casimirPressure } from "@/lib/experiments";
@@ -159,6 +160,7 @@ export function CasimirLab() {
           </div>
         </Panel>
       </div>
+      <ExperimentGuide title="Что сравнивает эффект Казимира?" reference="Сравниваем энергию квантового поля при двух близких проводящих пластинах с энергией при большем расстоянии между ними." observe="Уменьшение зазора меняет спектр допустимых мод поля; сила быстро растёт при малом расстоянии." mechanism="Граничные условия пластин меняют вакуумные флуктуации поля. Разность энергий зависит от расстояния и проявляется как сила." limits="Идеальная формула — для идеальных проводников и нулевой температуры; реальные материалы и температура дают поправки." />
       <FormulaPanel title="Идеализированная формула Казимира" formula="P = −π²ℏc / (240a⁴)">
         ℏ = 1,0546×10⁻³⁴ Дж·с — приведённая постоянная Планка; c = 299 792 458 м/с — скорость света; a — зазор между пластинами (м); P — давление (Па); S — площадь пластин (м²); F = P·S — сила (Н). Формула справедлива для двух параллельных идеальных проводников при нулевой температуре, без краевых эффектов. Реальные материалы, температура и шероховатость меняют результат. Квантовые флуктуации — это колебания самого поля, а не частицы, летающие между пластинами.
       </FormulaPanel>
