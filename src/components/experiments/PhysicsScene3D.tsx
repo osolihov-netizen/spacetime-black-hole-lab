@@ -945,6 +945,7 @@ export function PhysicsScene3D({
         grid.add(a, b); depthLines.push(a, b);
       }
       const mass = blackHole(0.78); scene.add(mass);
+      const spaceDisk=accretionDisk(1.0,2.5);spaceDisk.rotation.x=Math.PI/2.12;
       const photonPath = new THREE.CatmullRomCurve3([new THREE.Vector3(-5.7, 0.1, -2.4), new THREE.Vector3(-3.2, -0.1, -1.3), new THREE.Vector3(-1.2, -0.55, -0.4), new THREE.Vector3(0.8, -0.72, 0.3), new THREE.Vector3(3.1, -0.18, 1.2), new THREE.Vector3(5.7, 0.1, 2.1)]);
       const rayGeometry = new THREE.BufferGeometry();
       rayGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(221 * 3), 3));
