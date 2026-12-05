@@ -79,7 +79,7 @@ export function PhysicsScene3D({
       root.dataset.webgl = "unavailable";
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = true;
@@ -152,33 +152,35 @@ export function PhysicsScene3D({
 
     // One reusable plasma map gives luminous bodies a textured photosphere.
     const plasmaCanvas = document.createElement("canvas");
-    plasmaCanvas.width = 512;
-    plasmaCanvas.height = 256;
+    plasmaCanvas.width = 1024;
+    plasmaCanvas.height = 512;
     const plasmaContext = plasmaCanvas.getContext("2d");
     if (plasmaContext) {
-      const base = plasmaContext.createLinearGradient(0, 0, 0, 256);
-      base.addColorStop(0, "#311326");
-      base.addColorStop(0.48, "#f0783e");
-      base.addColorStop(1, "#32172b");
-      plasmaContext.fillStyle = base;
-      plasmaContext.fillRect(0, 0, 512, 256);
-      for (let i = 0; i < 1900; i++) {
-        const x = Math.random() * 512;
-        const y = Math.random() * 256;
-        const length = 2 + Math.random() * 24;
-        plasmaContext.strokeStyle = i % 5 === 0 ? "rgba(255,225,166,0.24)" : "rgba(40,12,24,0.16)";
-        plasmaContext.lineWidth = 0.5 + Math.random() * 2.2;
-        plasmaContext.beginPath();
-        plasmaContext.moveTo(x, y);
-        plasmaContext.quadraticCurveTo(x + length * 0.45, y + (Math.random() - 0.5) * 12, x + length, y + (Math.random() - 0.5) * 8);
-        plasmaContext.stroke();
+      // Multi-scale procedural photosphere: mottled convection cells and fine granular detail.
+      const width = plasmaCanvas.width, height = plasmaCanvas.height;
+      const pixels = plasmaContext.createImageData(width, height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const a = Math.sin(x * 0.026 + Math.sin(y * 0.019) * 2.4);
+          const b = Math.sin(y * 0.061 + Math.sin(x * 0.013) * 3.1);
+          const c = Math.sin((x + y) * 0.115 + Math.sin(x * 0.037 - y * 0.043) * 2.0);
+          const d = Math.sin(x * 0.31 + Math.sin(y * 0.27) * 1.7) * Math.sin(y * 0.29);
+          const grain = (Math.random() - 0.5) * 0.16;
+          const heat = THREE.MathUtils.clamp(0.52 + a * 0.17 + b * 0.13 + c * 0.09 + d * 0.055 + grain, 0, 1);
+          const i = (y * width + x) * 4;
+          pixels.data[i] = 74 + heat * 181;
+          pixels.data[i + 1] = 15 + heat * 174;
+          pixels.data[i + 2] = 18 + heat * 112;
+          pixels.data[i + 3] = 255;
+        }
       }
-      const hotCells = plasmaContext.createRadialGradient(260, 125, 8, 260, 125, 190);
-      hotCells.addColorStop(0, "rgba(255,235,190,0.42)");
-      hotCells.addColorStop(0.45, "rgba(255,128,62,0.12)");
-      hotCells.addColorStop(1, "rgba(255,80,40,0)");
+      plasmaContext.putImageData(pixels, 0, 0);
+      const hotCells = plasmaContext.createRadialGradient(512, 256, 18, 512, 256, 420);
+      hotCells.addColorStop(0, "rgba(255,244,210,0.26)");
+      hotCells.addColorStop(0.48, "rgba(255,126,55,0.09)");
+      hotCells.addColorStop(1, "rgba(255,65,30,0)");
       plasmaContext.fillStyle = hotCells;
-      plasmaContext.fillRect(0, 0, 512, 256);
+      plasmaContext.fillRect(0, 0, width, height);
     }
     const plasmaTexture = new THREE.CanvasTexture(plasmaCanvas);
     plasmaTexture.colorSpace = THREE.SRGBColorSpace;
@@ -203,12 +205,15 @@ export function PhysicsScene3D({
         const atmosphere = new THREE.Mesh(
           new THREE.SphereGeometry(radius * 1.045, 64, 48),
           new THREE.ShaderMaterial({
+            uniforms: { uTime: { value: 0 } },
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-            vertexShader: `varying vec3 vNormal; varying vec3 vView; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-            fragmentShader: `varying vec3 vNormal; varying vec3 vView; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),2.2); gl_FragColor=vec4(vec3(0.24,0.58,1.0),rim*0.34); }`,
+            vertexShader: `varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vUv=uv; gl_Position=projectionMatrix*mv; }`,
+            fragmentShader: `uniform float uTime; varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),2.0); float turbulence=0.72+0.28*sin(vUv.y*38.0+uTime*1.7+sin(vUv.x*21.0-uTime)*1.4); vec3 c=mix(vec3(1.0,0.24,0.06),vec3(0.28,0.62,1.0),0.35+0.35*sin(uTime*0.35)); gl_FragColor=vec4(c,rim*turbulence*0.42); }`,
           })
         );
         mesh.add(atmosphere);
+        const atmosphereMaterial = atmosphere.material as THREE.ShaderMaterial;
+        animated.push((t) => { atmosphereMaterial.uniforms.uTime.value = t; });
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({
           map: glowTexture, color, transparent: true, opacity: 0.28,
           blending: THREE.AdditiveBlending, depthWrite: false,

@@ -1,3 +1,4 @@
+import { PhysicsScene3D } from "./PhysicsScene3D";
 import { useEffect, useRef, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
