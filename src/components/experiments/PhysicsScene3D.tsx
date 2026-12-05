@@ -1139,7 +1139,7 @@ export function PhysicsScene3D({
         const attr=starGeometry.attributes.position as THREE.BufferAttribute;
         for(let i=0;i<attr.count;i++){
           const x=starBase[i*3]!,y=starBase[i*3+1]!,z=starBase[i*3+2]!;
-          const localStretch=stretch*(1+0.2*tidalStrength*x/0.62);
+          const localStretch=stretch*(1-0.2*tidalStrength*x/0.62);
           const pulledX=x*localStretch-tidalStrength*x*x*1.15;
           const cross=1/Math.sqrt(localStretch);
           attr.setXYZ(i,pulledX,y*cross,z*cross);
