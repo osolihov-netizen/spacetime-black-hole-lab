@@ -871,7 +871,7 @@ export function PhysicsScene3D({
       const hole = blackHole(0.9); scene.add(hole);
       const disk=accretionDisk(1.12,3.55); disk.rotation.x=Math.PI/2.12; disk.visible=!overviewRaymarch;
       const diskOuter=new THREE.Mesh(new THREE.RingGeometry(2.5,3.65,320,32),new THREE.MeshBasicMaterial({color:0x4d3020,transparent:true,opacity:0.035,side:THREE.DoubleSide,depthWrite:false})); diskOuter.rotation.x=Math.PI/2.12; diskOuter.visible=!overviewRaymarch; scene.add(diskOuter);
-       const diskClumps:THREE.Mesh[]=[];for(let i=0;i<(isLowMemory?24:64);i++){const a=i*2.39996,r=1.28+(i%17)/17*2.1,clump=new THREE.Mesh(new THREE.SphereGeometry(0.035+(i%4)*0.012,10,8),new THREE.MeshBasicMaterial({color:i%3===0?0xffedc4:i%3===1?0xff9d58:0x76bfff,transparent:true,opacity:0.78,blending:THREE.AdditiveBlending,depthWrite:false}));clump.position.set(Math.cos(a)*r,0,Math.sin(a)*r);disk.add(clump);diskClumps.push(clump);}
+       const diskClumps:THREE.Mesh[]=[];for(let i=0;i<(isLowMemory?24:64);i++){const a=i*2.39996,r=1.28+(i%17)/17*2.1,clump=new THREE.Mesh(new THREE.SphereGeometry(0.035+(i%4)*0.012,10,8),new THREE.MeshBasicMaterial({color:i%3===0?0xffedc4:i%3===1?0xff9d58:0x76bfff,transparent:true,opacity:0.78,blending:THREE.AdditiveBlending,depthWrite:false}));clump.position.set(Math.cos(a)*r,0,Math.sin(a)*r);if(overviewRaymarch)scene.add(clump);else disk.add(clump);diskClumps.push(clump);}
       const jetGroup=new THREE.Group(); scene.add(jetGroup); const streams:THREE.Mesh[]=[]; const streamMaterials:THREE.MeshBasicMaterial[]=[]; const particlePaths:THREE.CatmullRomCurve3[]=[];
       const makeJetGeometry=(direction:1|-1,width:number,phase:number)=>{const vertices:number[]=[],indices:number[]=[];const rings=isLowMemory?72:144,sides=isLowMemory?18:32,length=8.6;for(let j=0;j<=rings;j++){const u=j/rings,y=direction*(0.78+u*length),radius=width*(0.07+0.93*Math.pow(1-u,0.82))*(1+0.105*Math.sin(u*61+phase)+0.045*Math.sin(u*117-phase*1.7)),bend=(Math.sin(u*8+phase)*0.055+Math.sin(u*19-phase)*0.018)*u;for(let k=0;k<=sides;k++){const a=k/sides*Math.PI*2,filament=1+0.035*Math.sin(a*5+u*46+phase);vertices.push(Math.cos(a)*radius*filament+bend,y,Math.sin(a)*radius*filament);}}for(let j=0;j<rings;j++)for(let k=0;k<sides;k++){const a=j*(sides+1)+k,b=a+sides+1;indices.push(a,b,a+1,b,b+1,a+1);}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();return g;};
       for(const direction of [1,-1] as const){for(let layer=0;layer<4;layer++){const width=0.145-layer*0.024,mat=new THREE.MeshBasicMaterial({color:layer===0?0xd9e5ed:layer%2?0x7894aa:0x536d87,transparent:true,opacity:0.018+(3-layer)*0.009,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false}),stream=new THREE.Mesh(makeJetGeometry(direction,width,layer*1.37+direction),mat);jetGroup.add(stream);streams.push(stream);streamMaterials.push(mat);}particlePaths.push(new THREE.CatmullRomCurve3([new THREE.Vector3(0,direction*0.82,0),new THREE.Vector3(0.025,direction*2.4,0.015),new THREE.Vector3(-0.045,direction*4.8,0.04),new THREE.Vector3(0.07,direction*7.8,0.06)]));}
@@ -1152,7 +1152,7 @@ export function PhysicsScene3D({
         (disk.material as THREE.ShaderMaterial).uniforms.uTime.value=t;
         disk.rotation.z=t*0.12;
         hole.rotation.y=t*0.035;
-        (debris.material as THREE.PointsMaterial).opacity=0.08+tidalStrength*0.9;
+        (debris.material as THREE.PointsMaterial).opacity=tidalStrength*0.9;
         for(let i=0;i<debrisCount;i++){
           const q=i/debrisCount,phase=debrisPhase[i]!,yJitter=Math.sin(phase+t*1.8)*0.045;
           if(q<0.72){
@@ -1174,7 +1174,7 @@ export function PhysicsScene3D({
           else{const q=(u-0.72)/0.28,angle=t*0.65+q*2.4,radius=2.05+q*0.9;streamPositions[i*3]=Math.cos(angle)*radius;streamPositions[i*3+1]=0.05+q*0.08;streamPositions[i*3+2]=Math.sin(angle)*radius;}
         }
         streamGeometry.attributes.position.needsUpdate=true;
-        (streamLine.material as THREE.LineBasicMaterial).opacity=0.18+tidalStrength*0.78;
+        (streamLine.material as THREE.LineBasicMaterial).opacity=tidalStrength*0.86;
         const jetPower=THREE.MathUtils.smoothstep(progress,0.68,0.92)*THREE.MathUtils.clamp(intensity/1.5,0.55,1.55);
         [jetTop,jetBottom].forEach((jet,i)=>{
           const material=jet.material as THREE.ShaderMaterial;
