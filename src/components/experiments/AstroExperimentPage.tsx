@@ -118,6 +118,7 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
   const [running, setRunning] = useState(experiment === "galaxies" || experiment === "spaghettification");
   const [intensity, setIntensity] = useState(1.25);
   const [parameter, setParameter] = useState(0.35);
+  const [sceneKey, setSceneKey] = useState(0);
   const controlLabels: Record<AstroExperimentId, { intensity: string; parameter: string; hint: string; metric: string }> = {
     pulsar: { intensity: "Частота вращения", parameter: "Наклон магнитной оси", hint: "Меняет скорость вращения звезды и наклон магнитных полюсов относительно оси вращения.", metric: "Наклон оси" },
     blackHoleMerger: { intensity: "Темп орбитального сближения", parameter: "Отношение масс", hint: "Меняет дисбаланс масс компонентов двойной системы.", metric: "Отношение масс" },
@@ -149,9 +150,9 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
   }, [running]);
   useEffect(() => { if (progress >= 1) setRunning(false); }, [progress]);
 
-  const reset = () => { setRunning(false); setProgress(0); };
+  const reset = () => { setRunning(false); setProgress(0); setSceneKey((value) => value + 1); };
   const toggle = () => {
-    if (progress >= 1) setProgress(0);
+    if (progress >= 1) { setProgress(0); setSceneKey((value) => value + 1); }
     setRunning((value) => !value);
   };
 
@@ -172,7 +173,7 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
           <RunControls running={running} onToggle={toggle} onReset={reset} />
         </div>
         <VisualizationPanel title={lab.sceneTitle} footer={lab.footer}>
-          <PhysicsScene3D variant={lab.variant} height={440} intensity={intensity} progress={progress} eccentricity={parameter * 0.8} beta={parameter * 0.995} orbitalMassRatio={0.1 + parameter * 0.8} />
+          <PhysicsScene3D key={sceneKey} variant={lab.variant} height={440} intensity={intensity} progress={progress} running={running} eccentricity={parameter * 0.8} beta={parameter * 0.995} orbitalMassRatio={0.1 + parameter * 0.8} />
           <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{running ? "Модель выполняется" : progress >= 1 ? "Процесс завершён" : "Модель готова к запуску"}</span>
             <span className="font-mono tabular-nums text-primary">{(progress * 100).toFixed(1)}%</span>
