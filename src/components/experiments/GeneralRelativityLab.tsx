@@ -5,7 +5,7 @@ import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { schwarzschildLightDeflection } from "@/lib/experiments";
 import { M_SUN, formatDuration, formatSci, schwarzschildRadius, staticTimeDilation } from "@/lib/physics";
 
-const DEFAULTS = { massSolar: 5, radiusRs: 3, impactRs: 8 };
+const DEFAULTS = { massSolar: 5, radiusRs: 3, impactRs: 12 };
 
 export function GeneralRelativityLab() {
   const [params, setParams] = useState(DEFAULTS);
@@ -21,7 +21,7 @@ export function GeneralRelativityLab() {
   const properTime = time * clockRate;
   const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => ({ ...current, ...value }));
   const resetAll = () => { setParams(DEFAULTS); setRunning(false); reset(); };
-  const rayOffset = Math.min(100, deflectionDegrees * 34);
+  const rayOffset = Math.min(80, deflectionDegrees * 5);
   const gridPaths = useMemo(() => {
     const curves: string[] = [];
     for (let i = 0; i <= 8; i += 1) {
@@ -49,7 +49,7 @@ export function GeneralRelativityLab() {
             <div className="space-y-5">
               <SliderField id="gr-mass" label="Масса M" value={params.massSolar} min={1} max={30} step={0.5} displayValue={`${params.massSolar} M☉`} onChange={(massSolar) => patch({ massSolar })} hint="Масса задаёт радиус Шварцшильда и физический масштаб системы." />
               <SliderField id="gr-radius" label="Радиус наблюдателя r / rₛ" value={params.radiusRs} min={1.05} max={20} step={0.05} displayValue={`${params.radiusRs.toFixed(2)} rₛ`} onChange={(radiusRs) => patch({ radiusRs })} hint="Статический наблюдатель находится вне горизонта событий: r > rₛ." />
-              <SliderField id="gr-impact" label="Параметр удара луча b / rₛ" value={params.impactRs} min={5} max={30} step={0.1} displayValue={`${params.impactRs.toFixed(1)} rₛ`} onChange={(impactRs) => patch({ impactRs })} hint="Для луча используется слабополевое приближение; поэтому b не меньше 5 rₛ." />
+              <SliderField id="gr-impact" label="Параметр удара луча b / rₛ" value={params.impactRs} min={10} max={30} step={0.1} displayValue={`${params.impactRs.toFixed(1)} rₛ`} onChange={(impactRs) => patch({ impactRs })} hint="Для луча используется слабополевое приближение; поэтому b не меньше 10 rₛ." />
             </div>
           </Panel>
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
