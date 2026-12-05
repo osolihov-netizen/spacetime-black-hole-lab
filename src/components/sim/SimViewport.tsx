@@ -10,7 +10,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: (m: string
   static getDerivedStateFromError() { return { failed: true }; }
   override componentDidCatch(err: unknown) {
     console.error(err);
-    this.props.onError("The simulation could not start in this browser.");
+    this.props.onError("Симуляция не смогла запуститься в этом браузере.");
   }
   override render() { return this.state.failed ? null : this.props.children; }
 }
@@ -23,7 +23,7 @@ function Loading() {
           <div className="absolute inset-0 rounded-full border border-primary/20" />
           <div className="absolute inset-0 animate-spin rounded-full border-t border-primary motion-reduce:animate-none" />
         </div>
-        <span className="label-caps">Initializing simulation</span>
+        <span className="label-caps">Запуск симуляции</span>
       </div>
     </div>
   );
@@ -34,10 +34,10 @@ function Fallback({ message, onRetry }: { message: string; onRetry: () => void }
     <div className="absolute inset-0 grid place-items-center bg-fallback-hole p-6">
       <div className="glass max-w-sm rounded-xl p-5 text-center">
         <AlertTriangle className="mx-auto size-5 text-amber" aria-hidden />
-        <p className="mt-3 text-sm font-medium">3D view unavailable</p>
-        <p className="mt-1 text-sm text-muted-foreground">{message} The controls, telemetry and calculators still work.</p>
+        <p className="mt-3 text-sm font-medium">3D-вид недоступен</p>
+        <p className="mt-1 text-sm text-muted-foreground">{message} Управление, телеметрия и калькуляторы продолжают работать.</p>
         <button onClick={onRetry} className="mt-4 inline-flex items-center gap-2 rounded-md border border-glass-border px-3 py-1.5 text-xs transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
-          <RotateCcw className="size-3.5" aria-hidden /> Try again
+          <RotateCcw className="size-3.5" aria-hidden /> Повторить
         </button>
       </div>
     </div>
@@ -56,7 +56,7 @@ export function SimViewport() {
   const fail = (m: string) => { setError(m); setStatus("error"); };
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-background" aria-label="Live black hole simulation" role="img">
+    <div className="absolute inset-0 overflow-hidden bg-background" aria-label="Живая симуляция чёрной дыры" role="img">
       <ClientOnly fallback={<Loading />}>
         {status !== "error" && (
           <SceneBoundary key={attempt} onError={fail}>

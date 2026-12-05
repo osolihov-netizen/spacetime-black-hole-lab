@@ -41,7 +41,7 @@ export function formatSci(n: number, digits = 3): string {
   if (!Number.isFinite(n)) return "∞";
   if (n === 0) return "0";
   const exp = Math.floor(Math.log10(Math.abs(n)));
-  if (exp >= -2 && exp < 4) return n.toLocaleString("en-US", { maximumSignificantDigits: digits });
+  if (exp >= -2 && exp < 4) return n.toLocaleString("ru-RU", { maximumSignificantDigits: digits });
   const mant = n / 10 ** exp;
   const e = String(exp).split("").map((ch) => SUP[ch] ?? ch).join("");
   return `${mant.toFixed(digits - 1)} × 10${e}`;
