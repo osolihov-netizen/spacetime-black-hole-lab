@@ -86,7 +86,7 @@ export function PhysicsScene3D({
     const root = host.current;
     if (!root) return;
     const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
-    const isLowMemory = isMobile || (navigator.deviceMemory !== undefined && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
+    const isLowMemory = isMobile || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !isLowMemory, alpha: true, powerPreference: isLowMemory ? "low-power" : "high-performance" });
@@ -628,11 +628,11 @@ export function PhysicsScene3D({
       const photonPaths: THREE.CatmullRomCurve3[] = [];
       const photons: THREE.Mesh[] = [];
       for (let i = 0; i < 3; i++) { const y = -1.4 + i * 1.4; const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-6, y, 0), new THREE.Vector3(-3, y, 0), new THREE.Vector3(-1.6, y * 0.65, 0), new THREE.Vector3(0, y * 0.2 + (i - 1) * 0.7, 0), new THREE.Vector3(1.6, y * 0.65, 0), new THREE.Vector3(3, y, 0), new THREE.Vector3(6, y, 0)]); photonPaths.push(curve); scene.add(makeLine(curve.getPoints(180), PALETTE.cyan, 0.55)); const photon = sphere(0.09, 0xd9f5ff, 0.1, 0, 0x69caff); photons.push(photon); }
-      animated.push((t) => { lens.rotation.y = t * 0.08; halo.rotation.z = t * 0.12; photons.forEach((p, i) => p.position.copy(photonPaths[i].getPoint((t * 0.09 + i / 3) % 1))); });
+      animated.push((t) => { lens.rotation.y = t * 0.08; halo.rotation.z = t * 0.12; photons.forEach((p, i) => { const path = photonPaths[i]; if (path) p.position.copy(path.getPoint((t * 0.09 + i / 3) % 1)); }); });
       camera.position.set(0, 4.4, 13.5);
     } else if (variant === "galaxy-collision") {
       const count = isLowMemory ? 520 : 2200;
-      const makeGalaxy = (seed: number, tint: number) => { const rand = mulberry32(seed); const pos = new Float32Array(count * 3); for (let i = 0; i < count; i++) { const arm = i % 4, r = Math.pow(rand(), 0.58) * 2.5, a = arm * Math.PI / 2 + r * 1.65 + (rand() - 0.5) * 0.7; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = (rand() - 0.5) * 0.18 * (1 + r); pos[i * 3 + 2] = Math.sin(a) * r; } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const m = new THREE.PointsMaterial({ color: tint, size: isLowMemory ? 0.045 : 0.035, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }); const cloud = new THREE.Points(g, m); scene.add(cloud); return cloud; };
+      const makeGalaxy = (seed: number, tint: number) => { let state = seed >>> 0; const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; }; const pos = new Float32Array(count * 3); for (let i = 0; i < count; i++) { const arm = i % 4, r = Math.pow(rand(), 0.58) * 2.5, a = arm * Math.PI / 2 + r * 1.65 + (rand() - 0.5) * 0.7; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = (rand() - 0.5) * 0.18 * (1 + r); pos[i * 3 + 2] = Math.sin(a) * r; } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const m = new THREE.PointsMaterial({ color: tint, size: isLowMemory ? 0.045 : 0.035, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }); const cloud = new THREE.Points(g, m); scene.add(cloud); return cloud; };
       const galaxyA = makeGalaxy(13, 0x83cfff), galaxyB = makeGalaxy(29, 0xffb978);
       const coreA = sphere(0.28, 0x8bdcff, 0.2, 0.2, 0x4b9dff), coreB = sphere(0.24, 0xffc27d, 0.2, 0.2, 0xff873e);
       animated.push((t) => { const p = THREE.MathUtils.clamp(settings.current.progress, 0, 1); const d = 3.4 * (1 - THREE.MathUtils.smoothstep(p, 0.05, 0.9)); galaxyA.position.set(-d, 0, 0); galaxyB.position.set(d, 0, 0); galaxyA.rotation.y = t * 0.12; galaxyB.rotation.y = -t * 0.1; galaxyA.rotation.z = Math.sin(t * 0.2) * 0.12; galaxyB.rotation.z = -Math.sin(t * 0.18) * 0.12; coreA.position.set(-d, 0, 0); coreB.position.set(d, 0, 0); });
