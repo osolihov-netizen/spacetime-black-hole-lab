@@ -648,10 +648,12 @@ export function PhysicsScene3D({
       binary.add(holeA, holeB, diskA, diskB);
       const remnant = new THREE.Mesh(new THREE.SphereGeometry(1.12,isLowMemory?48:112,isLowMemory?32:72),new THREE.MeshBasicMaterial({color:0x000104})); remnant.scale.setScalar(0.001);
       const remnantDisk = accretionDisk(1.15, 2.75); remnantDisk.rotation.x = Math.PI / 2.1; remnantDisk.scale.setScalar(0.001);
-      const waveRings = Array.from({ length: 9 }, (_, i) => {
-        const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.014, 8, 180), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x9c85ff : 0x63d7ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const waveRings = Array.from({ length: 4 }, (_, i) => {
+        const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.006, 6, 220), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x8b9aa8 : 0xc4b39a, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false }));
         ringMesh.rotation.x = Math.PI / 2; scene.add(ringMesh); return ringMesh;
       });
+      const addDiskHotspots=(disk:THREE.Mesh,seed:number)=>{const result:THREE.Mesh[]=[];for(let i=0;i<(isLowMemory?18:42);i++){const a=i*2.39996+seed,r=0.92+(i%13)/13*0.78,hot=new THREE.Mesh(new THREE.SphereGeometry(0.018+(i%3)*0.009,8,6),new THREE.MeshBasicMaterial({color:i%5===0?0xffe7c2:i%5===1?0xffa56c:0x9caebd,transparent:true,opacity:0.48,blending:THREE.AdditiveBlending,depthWrite:false}));hot.position.set(Math.cos(a)*r,Math.sin(a)*r,0.018);disk.add(hot);result.push(hot);}return result;};
+      const hotspotsA=addDiskHotspots(diskA,0.4),hotspotsB=addDiskHotspots(diskB,1.7),hotspotsRemnant=addDiskHotspots(remnantDisk,2.9);
       const gridGroup = new THREE.Group(); scene.add(gridGroup);
       const gridLines: THREE.Line[] = [];
       for (let axis = 0; axis < 2; axis++) for (let i = -12; i <= 12; i++) {
@@ -682,10 +684,13 @@ export function PhysicsScene3D({
         remnant.scale.setScalar(0.001 + finalRing * 1.08); remnant.position.set(0, 0, 0);
         remnantDisk.scale.setScalar(0.001 + finalRing); remnantDisk.position.set(0, 0, 0);
         (remnantDisk.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.8;
+        hotspotsA.forEach((hot,i)=>{const a=i*2.39996+t*(0.62+0.7/(1+i%7)),r=0.92+(i%13)/13*0.78;hot.position.set(Math.cos(a)*r,Math.sin(a)*r,0.018);hot.scale.setScalar(0.65+0.55*(0.5+0.5*Math.sin(t*2+i)));});
+        hotspotsB.forEach((hot,i)=>{const a=i*2.39996-t*(0.7+0.65/(1+i%6)),r=0.72+(i%11)/11*0.68;hot.position.set(Math.cos(a)*r,Math.sin(a)*r,0.018);hot.scale.setScalar(0.65+0.55*(0.5+0.5*Math.sin(t*2.3+i)));});
+        hotspotsRemnant.forEach((hot,i)=>{const a=i*2.39996+t*(0.38+0.8/(1+i%8)),r=0.95+(i%13)/13*1.5;hot.position.set(Math.cos(a)*r,Math.sin(a)*r,0.018);hot.scale.setScalar((0.001+finalRing)*0.65*(0.65+0.55*(0.5+0.5*Math.sin(t*1.8+i))));});
         waveRings.forEach((wave, i) => {
           const q = (p * 0.9 + t * 0.08 + i / waveRings.length) % 1;
-          wave.position.set(0, 0, 0); wave.scale.setScalar(0.25 + q * (3.5 + p * 2));
-          (wave.material as THREE.MeshBasicMaterial).opacity = (1 - q) * (0.12 + inspiral * 0.24);
+          wave.position.set(0, 0, 0); wave.scale.setScalar(0.35 + q * (3.2 + p * 2.1));
+          (wave.material as THREE.MeshBasicMaterial).opacity = (1 - q) * (0.035 + inspiral * 0.055);
         });
         gridLines.forEach((line) => {
           const attr = line.geometry.attributes.position as THREE.BufferAttribute;
