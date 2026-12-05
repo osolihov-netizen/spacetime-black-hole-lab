@@ -64,7 +64,9 @@ export function PhysicsScene3D({
       root.dataset.webgl = "unavailable";
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setSize(root.clientWidth, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -79,6 +81,8 @@ export function PhysicsScene3D({
     scene.add(new THREE.HemisphereLight(0x9fcaff, 0x080b18, 1.35));
     const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
     key.position.set(5, 9, 7);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
     const rim = new THREE.PointLight(PALETTE.cyan, 30, 24, 2);
     rim.position.set(-5, 3, -3);
@@ -115,6 +119,8 @@ export function PhysicsScene3D({
         new THREE.SphereGeometry(radius, 64, 48),
         new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: 1.25 })
       );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       scene.add(mesh);
       return mesh;
     };
