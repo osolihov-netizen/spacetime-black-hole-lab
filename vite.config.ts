@@ -10,21 +10,17 @@ export default defineConfig({
   },
   tanstackStart: {
     // Generate static HTML for every route linked from the home page.
-    // The browser runs the experiments; GitHub Pages does not need a server.
     prerender: {
       enabled: true,
       crawlLinks: true,
       failOnError: true,
       retryCount: 0,
-      concurrency: 1,
+      concurrency: 2,
     },
-    // Do not override the framework's generated server entry. The previous
-    // custom "server" entry exported a fetch wrapper for a different runtime,
-    // causing "server.fetch is not a function" during prerender on Nitro.
   },
   nitro: {
-    // Build a Node-compatible preview server for TanStack's prerender step.
-    // GitHub Pages receives only the generated static files from .output/public.
-    preset: "node-server",
+    // GitHub Pages serves static files only; do not build a Node.js server.
+    // This preset writes the site to .output/public and adds .nojekyll.
+    preset: "github-pages",
   },
 });
