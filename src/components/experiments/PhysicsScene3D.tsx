@@ -67,10 +67,11 @@ export function PhysicsScene3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = true;
     renderer.setSize(root.clientWidth, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.12;
     root.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -82,7 +83,10 @@ export function PhysicsScene3D({
     const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
     key.position.set(5, 9, 7);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far = 40;
+    key.shadow.bias = -0.00008;
     scene.add(key);
     const rim = new THREE.PointLight(PALETTE.cyan, 30, 24, 2);
     rim.position.set(-5, 3, -3);
@@ -92,7 +96,7 @@ export function PhysicsScene3D({
     scene.add(warm);
 
     // Deep-field stars, distributed in a spherical shell around the experiment.
-    const starCount = 1800;
+    const starCount = 3200;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -110,18 +114,56 @@ export function PhysicsScene3D({
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
     starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.075, vertexColors: true, transparent: true, opacity: 0.92, sizeAttenuation: true }));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.96, sizeAttenuation: true, depthWrite: false }));
     scene.add(stars);
 
     const animated: Array<(t: number) => void> = [];
+    // Procedural bloom texture: adds a soft optical halo without a post-processing dependency.
+    const glowCanvas = document.createElement("canvas");
+    glowCanvas.width = glowCanvas.height = 128;
+    const glowContext = glowCanvas.getContext("2d");
+    if (glowContext) {
+      const gradient = glowContext.createRadialGradient(64, 64, 2, 64, 64, 64);
+      gradient.addColorStop(0, "rgba(255,255,255,0.9)");
+      gradient.addColorStop(0.12, "rgba(180,225,255,0.42)");
+      gradient.addColorStop(0.38, "rgba(90,160,255,0.12)");
+      gradient.addColorStop(1, "rgba(30,80,180,0)");
+      glowContext.fillStyle = gradient;
+      glowContext.fillRect(0, 0, 128, 128);
+    }
+    const glowTexture = new THREE.CanvasTexture(glowCanvas);
+    glowTexture.colorSpace = THREE.SRGBColorSpace;
+
     const sphere = (radius: number, color: number, roughness = 0.3, metalness = 0.15, emissive = 0x000000) => {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 64, 48),
-        new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: 1.25 })
-      );
+      const material = new THREE.MeshPhysicalMaterial({
+        color, roughness, metalness, emissive,
+        emissiveIntensity: emissive === 0x000000 ? 0 : 1.65,
+        clearcoat: 0.72, clearcoatRoughness: 0.2,
+        sheen: 0.18, sheenRoughness: 0.42,
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 96, 64), material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
+
+      // A thin Fresnel atmosphere makes luminous bodies read as spherical plasma, not plastic balls.
+      if (emissive !== 0x000000) {
+        const atmosphere = new THREE.Mesh(
+          new THREE.SphereGeometry(radius * 1.045, 64, 48),
+          new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+            vertexShader: `varying vec3 vNormal; varying vec3 vView; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+            fragmentShader: `varying vec3 vNormal; varying vec3 vView; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),2.2); gl_FragColor=vec4(vec3(0.24,0.58,1.0),rim*0.34); }`,
+          })
+        );
+        mesh.add(atmosphere);
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexture, color, transparent: true, opacity: 0.28,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }));
+        glow.scale.set(radius * 5.2, radius * 5.2, 1);
+        mesh.add(glow);
+      }
       return mesh;
     };
     const ring = (radius: number, tube: number, color: number, opacity = 0.8) => {
@@ -313,6 +355,7 @@ export function PhysicsScene3D({
         }
       });
       renderer.dispose();
+      glowTexture.dispose();
       renderer.domElement.remove();
     };
   }, [variant, height]);
