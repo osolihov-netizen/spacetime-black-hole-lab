@@ -13,6 +13,9 @@ import {
   solveKepler,
   schwarzschildLightDeflection,
   schwarzschildPerihelionAdvance,
+  circularBinaryInspiralTime,
+  circularBinarySeparationAtProgress,
+  circularBinaryWaveFrequency,
 } from "@/lib/experiments";
 
 describe("гравитационный опыт", () => {
@@ -101,3 +104,23 @@ describe("релятивистская прецессия орбиты", () => {
     expect(() => schwarzschildPerihelionAdvance(M_SUN, 1e10, -0.1)).toThrow(RangeError);
   });
 });
+
+
+describe("двойная нейтронная звезда", () => {
+  it("время вдохновения растёт как четвёртая степень расстояния", () => {
+    const one = circularBinaryInspiralTime(1.4 * M_SUN, 1.4 * M_SUN, 1e5);
+    const two = circularBinaryInspiralTime(1.4 * M_SUN, 1.4 * M_SUN, 2e5);
+    expect(two / one).toBeCloseTo(16, 10);
+  });
+  it("частота гравитационных волн вдвое выше орбитальной и растёт при сближении", () => {
+    const f1 = circularBinaryWaveFrequency(1.4 * M_SUN, 1.4 * M_SUN, 1e5);
+    const f2 = circularBinaryWaveFrequency(1.4 * M_SUN, 1.4 * M_SUN, 5e4);
+    expect(f2 / f1).toBeCloseTo(Math.sqrt(8), 10);
+  });
+  it("сближение по времени вдохновения достигает контакта", () => {
+    expect(circularBinarySeparationAtProgress(500e3, 24e3, 0)).toBeCloseTo(500e3, 6);
+    expect(circularBinarySeparationAtProgress(500e3, 24e3, 1)).toBeCloseTo(24e3, 6);
+    expect(() => circularBinarySeparationAtProgress(24e3, 24e3, 0.5)).toThrow(RangeError);
+  });
+});
+

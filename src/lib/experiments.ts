@@ -167,3 +167,30 @@ export function schwarzschildPerihelionAdvance(mass: number, semiMajorAxis: numb
   }
   return (6 * Math.PI * G * mass) / (semiMajorAxis * C ** 2 * (1 - eccentricity ** 2));
 }
+
+
+/** Peters inspiral time for a circular binary, leading quadrupole approximation (seconds). */
+export function circularBinaryInspiralTime(m1: number, m2: number, separation: number): number {
+  assertPositive(m1, "m1");
+  assertPositive(m2, "m2");
+  assertPositive(separation, "separation");
+  return (5 * C ** 5 * separation ** 4) / (256 * G ** 3 * m1 * m2 * (m1 + m2));
+}
+
+/** Circular-orbit gravitational-wave frequency is twice the orbital frequency (Hz). */
+export function circularBinaryWaveFrequency(m1: number, m2: number, separation: number): number {
+  assertPositive(m1, "m1");
+  assertPositive(m2, "m2");
+  assertPositive(separation, "separation");
+  const orbitalFrequency = Math.sqrt((G * (m1 + m2)) / separation ** 3) / (2 * Math.PI);
+  return 2 * orbitalFrequency;
+}
+
+/** Separation at a fraction of the leading-order circular inspiral time. */
+export function circularBinarySeparationAtProgress(initial: number, contact: number, progress: number): number {
+  assertPositive(initial, "initial");
+  assertPositive(contact, "contact");
+  if (contact >= initial) throw new RangeError("contact must be smaller than initial separation");
+  if (!Number.isFinite(progress) || progress < 0 || progress > 1) throw new RangeError("progress must be in [0, 1]");
+  return (initial ** 4 - progress * (initial ** 4 - contact ** 4)) ** 0.25;
+}
