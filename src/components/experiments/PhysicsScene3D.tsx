@@ -115,7 +115,7 @@ export function PhysicsScene3D({
     scene.add(warm);
 
     // Deep-field stars, distributed in a spherical shell around the experiment.
-    const starCount = 3200;
+    const starCount = 7200;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -155,8 +155,8 @@ export function PhysicsScene3D({
 
     // One reusable plasma map gives luminous bodies a textured photosphere.
     const plasmaCanvas = document.createElement("canvas");
-    plasmaCanvas.width = 1024;
-    plasmaCanvas.height = 512;
+    plasmaCanvas.width = 2048;
+    plasmaCanvas.height = 1024;
     const plasmaContext = plasmaCanvas.getContext("2d");
     if (plasmaContext) {
       // Multi-scale procedural photosphere: mottled convection cells and fine granular detail.
@@ -206,7 +206,7 @@ export function PhysicsScene3D({
       // A thin Fresnel atmosphere makes luminous bodies read as spherical plasma, not plastic balls.
       if (emissive !== 0x000000) {
         const atmosphere = new THREE.Mesh(
-          new THREE.SphereGeometry(radius * 1.045, 64, 48),
+          new THREE.SphereGeometry(radius * 1.075, 96, 64),
           new THREE.ShaderMaterial({
             uniforms: { uTime: { value: 0 } },
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -217,6 +217,38 @@ export function PhysicsScene3D({
         mesh.add(atmosphere);
         const atmosphereMaterial = atmosphere.material as THREE.ShaderMaterial;
         animated.push((t) => { atmosphereMaterial.uniforms.uTime.value = t; });
+
+        // A second turbulent corona shell gives the photosphere visible depth.
+        const corona = new THREE.Mesh(
+          new THREE.SphereGeometry(radius * 1.17, 96, 64),
+          new THREE.ShaderMaterial({
+            uniforms: { uTime: { value: 0 }, uHeat: { value: new THREE.Color(emissive) } },
+            transparent: true, depthWrite: false, side: THREE.BackSide,
+            blending: THREE.AdditiveBlending,
+            vertexShader: 'varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vUv=uv; gl_Position=projectionMatrix*mv; }',
+            fragmentShader: 'uniform float uTime; uniform vec3 uHeat; varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; void main(){ float limb=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.35); float bands=0.5+0.5*sin(vUv.y*94.0+uTime*2.8+sin(vUv.x*27.0-uTime*1.4)*3.0); float filaments=0.5+0.5*sin(vUv.x*71.0+vUv.y*39.0-uTime*3.6); float alpha=limb*(0.035+0.12*bands+0.075*filaments); vec3 hot=mix(uHeat,vec3(1.0,0.78,0.48),0.38+0.22*bands); gl_FragColor=vec4(hot,alpha); }',
+          })
+        );
+        mesh.add(corona);
+        const coronaMaterial = corona.material as THREE.ShaderMaterial;
+        animated.push((t) => { coronaMaterial.uniforms.uTime.value = t; corona.rotation.y = t * 0.035; corona.rotation.z = Math.sin(t * 0.18) * 0.025; });
+
+        // Magnetic-loop prominences: curved luminous plasma arches over the stellar surface.
+        const loops: THREE.Mesh[] = [];
+        for (let i = 0; i < 3; i++) {
+          const angle = i * Math.PI * 2 / 3;
+          const points = Array.from({ length: 17 }, (_, j) => {
+            const u = j / 16;
+            const arch = Math.sin(u * Math.PI);
+            const a = angle + (u - 0.5) * 0.82;
+            return new THREE.Vector3(Math.cos(a) * radius * (0.92 + arch * 0.24), radius * arch * 0.42, Math.sin(a) * radius * (0.92 + arch * 0.24));
+          });
+          const loop = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, radius * 0.012, 7, false), new THREE.MeshBasicMaterial({ color: emissive, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false }));
+          mesh.add(loop);
+          loops.push(loop);
+        }
+        animated.push((t) => { loops.forEach((loop, i) => { loop.rotation.y = Math.sin(t * 0.22 + i) * 0.08; (loop.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.3 + i * 2)); }); });
+
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({
           map: glowTexture, color, transparent: true, opacity: 0.28,
           blending: THREE.AdditiveBlending, depthWrite: false,
@@ -311,7 +343,18 @@ export function PhysicsScene3D({
         remnant.scale.setScalar(0.001);
         const shock = ring(1, 0.055, 0xffd59a, 0);
         shock.position.y = 0.02;
-        const debrisCount = 260;
+        const shockShell = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 96, 64),
+          new THREE.ShaderMaterial({
+            uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 } },
+            transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+            vertexShader: 'varying vec3 vNormal; varying vec3 vView; varying vec3 vPosition; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vPosition=position; gl_Position=projectionMatrix*mv; }',
+            fragmentShader: 'uniform float uOpacity; uniform float uTime; varying vec3 vNormal; varying vec3 vView; varying vec3 vPosition; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.2); float turbulence=0.65+0.35*sin(vPosition.y*18.0+uTime*4.0+sin(vPosition.x*13.0)*2.0); vec3 c=mix(vec3(1.0,0.24,0.04),vec3(1.0,0.82,0.43),turbulence); gl_FragColor=vec4(c,rim*uOpacity*turbulence); }',
+          })
+        );
+        scene.add(shockShell);
+        const shockMaterial = shockShell.material as THREE.ShaderMaterial;
+        const debrisCount = 720;
         const debrisPositions = new Float32Array(debrisCount * 3);
         const debrisDirections = new Float32Array(debrisCount * 3);
         const debrisSpeeds = new Float32Array(debrisCount);
@@ -349,6 +392,11 @@ export function PhysicsScene3D({
           remnant.rotation.z = Math.sin(t * 0.7) * 0.08;
           shock.scale.setScalar(0.25 + contact * (0.8 + (p - 0.68) * 8));
           (shock.material as THREE.MeshBasicMaterial).opacity = contact * (1 - settled * 0.35) * 0.82;
+          const shellScale = 0.2 + contact * (0.9 + Math.max(0, p - 0.68) * 11);
+          shockShell.scale.setScalar(shellScale);
+          shockShell.position.y = Math.sin(t * 0.7) * 0.035;
+          shockMaterial.uniforms.uOpacity.value = contact * (1 - settled * 0.4) * 0.46;
+          shockMaterial.uniforms.uTime.value = t;
           debrisMaterial.opacity = THREE.MathUtils.clamp((p - 0.68) * 3.2, 0, 0.92);
           for (let i = 0; i < debrisCount; i++) {
             const radius = Math.max(0, p - 0.68) * debrisSpeeds[i] * 2.4;
