@@ -55,6 +55,9 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     const key = new THREE.DirectionalLight(0xbfd8ee, 1.6);
     key.position.set(6, 10, 7);
     scene.add(key);
+    const fieldLight = new THREE.PointLight(BLUE, 18, 14, 2);
+    fieldLight.position.set(0, 0.5, 0);
+    scene.add(fieldLight);
     const rim = new THREE.DirectionalLight(0x6db4d8, 0.9);
     rim.position.set(-7, 4, -6);
     scene.add(rim);
@@ -80,17 +83,44 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
 
     // Vacuum fluctuation sheets between the plates (additive translucent layers)
     const SHEETS = 10;
-    const sheetGeo = new THREE.PlaneGeometry(1, 1, 48, 1);
-    const sheetMats: THREE.MeshBasicMaterial[] = [];
+    const sheetGeo = new THREE.PlaneGeometry(1, 1, 80, 48);
+    const sheetMats: THREE.ShaderMaterial[] = [];
     const sheets: THREE.Mesh[] = [];
     for (let i = 0; i < SHEETS; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: BLUE,
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uIndex: { value: i }, uAmplitude: { value: 0.12 } },
         transparent: true,
-        opacity: 0,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
+        vertexShader: `
+          uniform float uTime;
+          uniform float uIndex;
+          uniform float uAmplitude;
+          varying vec2 vUv;
+          varying float vWave;
+          void main() {
+            vUv = uv;
+            float phase = uTime * 1.7 - uIndex * 0.62;
+            float wave = sin(uv.x * 18.0 + phase) * cos(uv.y * 13.0 - phase * 0.72);
+            vec3 displaced = position;
+            displaced.z += wave * uAmplitude;
+            vWave = wave;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+          }`,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uIndex;
+          varying vec2 vUv;
+          varying float vWave;
+          void main() {
+            float interference = 0.5 + 0.5 * sin(vUv.x * 30.0 + vUv.y * 19.0 - uTime * 2.1 + uIndex);
+            float edge = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
+            float crest = smoothstep(0.15, 0.9, abs(vWave) * 0.7 + interference * 0.45);
+            vec3 color = mix(vec3(0.08, 0.34, 0.62), vec3(0.56, 0.86, 1.0), crest);
+            float alpha = (0.035 + crest * 0.16 + interference * 0.055) * edge;
+            gl_FragColor = vec4(color, alpha);
+          }`,
       });
       const mesh = new THREE.Mesh(sheetGeo, mat);
       mesh.rotation.x = -Math.PI / 2;
@@ -188,7 +218,8 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
         mesh.position.set(0, center - halfGap + y * vg, 0);
         const envelope = Math.sin(Math.PI * y);
         const wave = 0.5 + 0.5 * Math.sin(phase * 2.2 - y * Math.PI * 2);
-        sheetMats[i].opacity = (0.08 + 0.30 * envelope * wave) * Math.min(1, vg / 3);
+        sheetMats[i].uniforms.uTime.value = phase;
+        sheetMats[i].uniforms.uAmplitude.value = (0.045 + 0.12 * envelope * wave) * Math.min(1.2, vg / 3);
         mesh.rotation.z = Math.sin(phase * 0.7 + y * 4) * 0.02;
       }
 
@@ -219,6 +250,7 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
       arrowBottom.setDirection(new THREE.Vector3(0, 1, 0));
       arrowBottom.setLength(len, 0.42, 0.2);
 
+      fieldLight.intensity = 12 + 8 * (0.5 + 0.5 * Math.sin(phase * 1.4));
       if (p.running) azimuth += dt * 0.05;
       camera.position.set(Math.cos(azimuth) * orbitRadius, 6.5, Math.sin(azimuth) * orbitRadius);
       camera.lookAt(0, 0.5, 0);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
@@ -12,6 +12,17 @@ const DURATION = 24;
 export function MainSequenceStarCollisionLab() {
   const [params, setParams] = useState(DEFAULTS);
   const [running, setRunning] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    if (!("IntersectionObserver" in window)) { setRunning(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) { setRunning(true); observer.disconnect(); }
+    }, { rootMargin: "0px 0px -8% 0px" });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
   const m1 = params.mass1 * M_SUN;
   const m2 = params.mass2 * M_SUN;
   const radius1Solar = mainSequenceRadiusSolar(params.mass1);
@@ -26,6 +37,8 @@ export function MainSequenceStarCollisionLab() {
   const speed = radialCollisionSpeed(m1, m2, initial, separation);
   const kineticEnergy = radialCollisionKineticEnergy(m1, m2, speed);
   const collided = progress >= 1;
+  useEffect(() => { if (collided) setRunning(false); }, [collided]);
+  const stage = progress < 0.38 ? "Гравитационное сближение" : progress < 0.66 ? "Соприкосновение звёздных оболочек" : progress < 0.88 ? "Ударная вспышка и выброс вещества" : "Горячий общий остаток";
   const center = 350;
   const visualGap = 270 * separation / initial;
   const visualScale = 270 / params.initialDistanceSolar;
@@ -38,12 +51,12 @@ export function MainSequenceStarCollisionLab() {
   const totalMass = params.mass1 + params.mass2;
 
   return (
-    <section className="space-y-5 border-t border-glass-border pt-8">
+    <section ref={sectionRef} className="space-y-5 border-t border-glass-border pt-8">
       <div>
         <div className="label-caps text-primary">Отдельный сценарий · 11</div>
         <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Столкновение двух обычных звёзд</h2>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Две звезды главной последовательности взаимно притягиваются. В этой упрощённой модели они начинают сближение из состояния покоя, ускоряются под действием гравитации, соприкасаются и образуют горячий общий остаток. Меняйте массы и начальное расстояние.
+          Две звезды постепенно сближаются под действием гравитации. Затем их внешние слои сталкиваются, возникает яркая ударная вспышка, часть вещества выбрасывается наружу, а в центре формируется горячий вращающийся остаток. Запустите сценарий и наблюдайте все стадии; массы и начальное расстояние меняют расчёт энергии и скорости перед контактом.
         </p>
       </div>
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -59,7 +72,7 @@ export function MainSequenceStarCollisionLab() {
         </div>
         <VisualizationPanel title="Гравитационное сближение" footer="Движение рассчитано как радиальное падение двух тел из состояния покоя в ньютоновской модели; ход анимации условно ускорен и не является физическим временем. Радиусы звёзд оценены законом R/R☉ ≈ (M/M☉)^0,8. Реальный исход зависит от углового момента, вращения, магнитных полей, потери массы и гидродинамики; общий остаток здесь схематический.">
           <PhysicsScene3D variant="star-collision" progress={progress} intensity={1.2} />
-          <div className="mt-3 text-xs text-muted-foreground">Ход сценария: <span className="font-mono text-foreground">{(progress * 100).toFixed(1)}%</span> · скорость сближения: <span className="font-mono text-foreground">{(speed / 1000).toFixed(1)} км/с</span></div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-primary">{stage}</span><span className="font-mono text-muted-foreground">{(progress * 100).toFixed(1)}% · {(speed / 1000).toFixed(1)} км/с</span></div>
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
