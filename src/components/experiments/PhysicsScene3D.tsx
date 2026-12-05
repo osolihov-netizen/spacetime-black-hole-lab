@@ -338,26 +338,27 @@ export function PhysicsScene3D({
       waveRings.forEach((r) => { r.rotation.x = Math.PI / 2; r.scale.setScalar(0.2); });
 
       if (isCollision) {
-        // A staged stellar merger: approach, first contact, shock breakout and a hot remnant.
+        // Full staged merger: tidal deformation, first contact, shock breakout,
+        // ejecta and a hot rotating remnant. The phase is driven by the lab clock.
         const remnant = sphere(1.0, 0xffa34d, 0.16, 0.08, 0xff5b18);
         remnant.scale.setScalar(0.001);
-        const shock = ring(1, 0.055, 0xffd59a, 0);
+        const shock = ring(1, 0.055, 0xffe0ad, 0);
         shock.position.y = 0.02;
         const shockShell = new THREE.Mesh(
-          new THREE.SphereGeometry(1, 96, 64),
+          new THREE.SphereGeometry(1, 112, 72),
           new THREE.ShaderMaterial({
             uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 } },
             transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
             vertexShader: 'varying vec3 vNormal; varying vec3 vView; varying vec3 vPosition; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vPosition=position; gl_Position=projectionMatrix*mv; }',
-            fragmentShader: 'uniform float uOpacity; uniform float uTime; varying vec3 vNormal; varying vec3 vView; varying vec3 vPosition; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.2); float turbulence=0.65+0.35*sin(vPosition.y*18.0+uTime*4.0+sin(vPosition.x*13.0)*2.0); vec3 c=mix(vec3(1.0,0.24,0.04),vec3(1.0,0.82,0.43),turbulence); gl_FragColor=vec4(c,rim*uOpacity*turbulence); }',
+            fragmentShader: 'uniform float uOpacity; uniform float uTime; varying vec3 vNormal; varying vec3 vView; varying vec3 vPosition; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.15); float turbulence=0.58+0.42*sin(vPosition.y*24.0+uTime*5.2+sin(vPosition.x*17.0-uTime)*2.4); vec3 c=mix(vec3(1.0,0.16,0.025),vec3(1.0,0.9,0.58),turbulence); gl_FragColor=vec4(c,rim*uOpacity*turbulence); }',
           })
         );
         scene.add(shockShell);
-        const shockMaterial = shockShell.material as THREE.ShaderMaterial;
-        const debrisCount = 720;
+        const debrisCount = 1500;
         const debrisPositions = new Float32Array(debrisCount * 3);
         const debrisDirections = new Float32Array(debrisCount * 3);
         const debrisSpeeds = new Float32Array(debrisCount);
+        const debrisPhases = new Float32Array(debrisCount);
         for (let i = 0; i < debrisCount; i++) {
           const y = Math.random() * 2 - 1;
           const angle = Math.random() * Math.PI * 2;
@@ -365,52 +366,76 @@ export function PhysicsScene3D({
           debrisDirections[i * 3] = Math.cos(angle) * planar;
           debrisDirections[i * 3 + 1] = y;
           debrisDirections[i * 3 + 2] = Math.sin(angle) * planar;
-          debrisSpeeds[i] = 1.2 + Math.random() * 3.8;
+          debrisSpeeds[i] = 1.0 + Math.random() * 4.8;
+          debrisPhases[i] = Math.random() * Math.PI * 2;
         }
         const debrisGeometry = new THREE.BufferGeometry();
         debrisGeometry.setAttribute("position", new THREE.BufferAttribute(debrisPositions, 3));
-        const debrisMaterial = new THREE.PointsMaterial({ color: 0xffa35d, size: 0.075, transparent: true, opacity: 0, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        const debrisMaterial = new THREE.PointsMaterial({ color: 0xffb36c, size: 0.085, transparent: true, opacity: 0, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false });
         const debris = new THREE.Points(debrisGeometry, debrisMaterial);
         scene.add(debris);
-        const burstLight = point(0xff8a3d, 0, 18);
+        const burstLight = point(0xff8a3d, 0, 22);
         burstLight.position.set(0, 0.3, 0);
+        const corona = ring(1.25, 0.035, 0xff713f, 0);
+        corona.rotation.x = Math.PI / 2;
+        const plumeA = new THREE.Mesh(new THREE.ConeGeometry(0.32, 2.8, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa35b, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+        const plumeB = plumeA.clone();
+        plumeA.position.set(0, 1.65, 0);
+        plumeB.position.set(0, -1.65, 0);
+        plumeB.rotation.z = Math.PI;
+        scene.add(plumeA, plumeB);
         animated.push((t) => {
           const p = THREE.MathUtils.clamp(settings.current.progress, 0, 1);
-          const approach = THREE.MathUtils.smoothstep(p, 0, 0.68);
-          const separation = 3.9 - approach * 2.15;
-          const contact = THREE.MathUtils.smoothstep(p, 0.57, 0.72);
-          const settled = THREE.MathUtils.smoothstep(p, 0.72, 0.96);
-          a.position.set(-separation * 0.5, Math.sin(t * 1.8) * 0.035, Math.sin(t * 0.8) * 0.12);
-          b.position.set(separation * 0.5, -Math.sin(t * 1.8) * 0.035, -Math.sin(t * 0.8) * 0.12);
-          a.rotation.y = t * 0.22;
-          b.rotation.y = -t * 0.19;
-          const starScale = Math.max(0.001, 1 - settled * 0.999);
-          a.scale.setScalar(starScale);
-          b.scale.setScalar(starScale);
-          remnant.scale.setScalar(0.001 + settled * 1.32);
-          remnant.rotation.y = t * 0.34;
-          remnant.rotation.z = Math.sin(t * 0.7) * 0.08;
-          shock.scale.setScalar(0.25 + contact * (0.8 + (p - 0.68) * 8));
-          (shock.material as THREE.MeshBasicMaterial).opacity = contact * (1 - settled * 0.35) * 0.82;
-          const shellScale = 0.2 + contact * (0.9 + Math.max(0, p - 0.68) * 11);
-          shockShell.scale.setScalar(shellScale);
+          const approach = THREE.MathUtils.smoothstep(p, 0.02, 0.62);
+          const impact = THREE.MathUtils.smoothstep(p, 0.56, 0.73);
+          const remnantPhase = THREE.MathUtils.smoothstep(p, 0.72, 0.96);
+          const separation = 4.35 - approach * 2.55;
+          const tidal = THREE.MathUtils.smoothstep(p, 0.34, 0.62);
+          const merge = THREE.MathUtils.smoothstep(p, 0.68, 0.88);
+          const pulse = Math.pow(Math.max(0, 1 - Math.abs(p - 0.72) / 0.12), 2);
+          a.position.set(-separation * 0.5, Math.sin(t * 1.7) * 0.025, Math.sin(t * 0.65) * 0.07);
+          b.position.set(separation * 0.5, -Math.sin(t * 1.7) * 0.025, -Math.sin(t * 0.65) * 0.07);
+          a.rotation.set(t * 0.13, t * 0.28, Math.sin(t * 0.55) * 0.035);
+          b.rotation.set(-t * 0.11, -t * 0.24, -Math.sin(t * 0.5) * 0.035);
+          const fadeStars = Math.max(0.001, 1 - merge);
+          const tidalStretch = 1 + tidal * 0.24;
+          a.scale.set(0.98 * tidalStretch * fadeStars, 0.98 / Math.sqrt(tidalStretch) * fadeStars, 0.98 / Math.sqrt(tidalStretch) * fadeStars);
+          b.scale.set(0.82 * tidalStretch * fadeStars, 0.82 / Math.sqrt(tidalStretch) * fadeStars, 0.82 / Math.sqrt(tidalStretch) * fadeStars);
+          remnant.scale.setScalar(0.001 + remnantPhase * 1.3);
+          remnant.rotation.y = t * 0.72;
+          remnant.rotation.z = Math.sin(t * 0.8) * 0.1;
+          remnant.position.y = Math.sin(t * 1.3) * 0.045;
+          shock.scale.setScalar(0.12 + impact * (0.55 + Math.max(0, p - 0.68) * 10));
+          (shock.material as THREE.MeshBasicMaterial).opacity = impact * (1 - remnantPhase * 0.42) * 0.92;
+          const shellScale = 0.16 + impact * (0.8 + Math.max(0, p - 0.69) * 13);
+          shockShell.scale.set(shellScale, shellScale * 0.82, shellScale);
           shockShell.position.y = Math.sin(t * 0.7) * 0.035;
-          shockMaterial.uniforms.uOpacity.value = contact * (1 - settled * 0.4) * 0.46;
+          const shockMaterial = shockShell.material as THREE.ShaderMaterial;
+          shockMaterial.uniforms.uOpacity.value = impact * (1 - remnantPhase * 0.45) * 0.62;
           shockMaterial.uniforms.uTime.value = t;
-          debrisMaterial.opacity = THREE.MathUtils.clamp((p - 0.68) * 3.2, 0, 0.92);
+          const ejecta = THREE.MathUtils.clamp((p - 0.66) * 3.8, 0, 1) * (1 - remnantPhase * 0.18);
+          debrisMaterial.opacity = ejecta * 0.95;
           for (let i = 0; i < debrisCount; i++) {
-            const radius = Math.max(0, p - 0.68) * debrisSpeeds[i] * 2.4;
-            const pulse = 0.82 + 0.18 * Math.sin(t * 2 + i);
-            debrisPositions[i * 3] = debrisDirections[i * 3] * radius * pulse;
-            debrisPositions[i * 3 + 1] = debrisDirections[i * 3 + 1] * radius * pulse * 0.72;
-            debrisPositions[i * 3 + 2] = debrisDirections[i * 3 + 2] * radius * pulse;
+            const age = Math.max(0, p - 0.68);
+            const radius = age * debrisSpeeds[i] * 3.4;
+            const flutter = 0.82 + 0.18 * Math.sin(t * 2.4 + debrisPhases[i]);
+            debrisPositions[i * 3] = debrisDirections[i * 3] * radius * flutter;
+            debrisPositions[i * 3 + 1] = debrisDirections[i * 3 + 1] * radius * flutter * 0.78;
+            debrisPositions[i * 3 + 2] = debrisDirections[i * 3 + 2] * radius * flutter;
           }
           (debrisGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-          burstLight.intensity = 55 * contact * (1 - settled * 0.45);
+          burstLight.intensity = 85 * pulse + 28 * impact * (1 - remnantPhase * 0.6);
+          corona.scale.setScalar(0.65 + impact * 1.7 + pulse * 0.7);
+          (corona.material as THREE.MeshBasicMaterial).opacity = impact * (1 - remnantPhase * 0.5) * 0.72;
+          const plumeOpacity = impact * (1 - remnantPhase * 0.6) * 0.32;
+          (plumeA.material as THREE.MeshBasicMaterial).opacity = plumeOpacity;
+          (plumeB.material as THREE.MeshBasicMaterial).opacity = plumeOpacity;
+          plumeA.scale.set(1 + impact * 1.8, 0.25 + impact * 0.95, 1 + impact * 1.8);
+          plumeB.scale.copy(plumeA.scale);
           waveRings.forEach((r, i) => {
-            const pulse = (p * 1.8 + i * 0.28) % 1;
-            r.scale.setScalar(0.2 + pulse * (0.5 + contact * 1.8));
-            (r.material as THREE.MeshBasicMaterial).opacity = 0.28 * (1 - pulse) * contact;
+            const wave = THREE.MathUtils.clamp((p - 0.68) * (1.7 + i * 0.35), 0, 1);
+            r.scale.setScalar(0.12 + wave * (1.1 + i * 0.55));
+            (r.material as THREE.MeshBasicMaterial).opacity = impact * (1 - wave) * 0.48;
           });
         });
       } else {
