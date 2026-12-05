@@ -11,15 +11,15 @@ const DEFAULTS = { blackHoleMass: 1e6, distanceInTidalRadii: 2.5 };
 export function StellarSpaghettificationLab() {
   const [params, setParams] = useState(DEFAULTS);
   const [running, setRunning] = useState(false);
-  const sectionRef = useRef<HTMLElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
+    const scene = sceneRef.current;
+    if (!scene) return;
     if (!("IntersectionObserver" in window)) { setRunning(true); return; }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) { setRunning(true); observer.disconnect(); }
-    }, { rootMargin: "0px 0px -8% 0px" });
-    observer.observe(section);
+    }, { rootMargin: "0px 0px -15% 0px" });
+    observer.observe(scene);
     return () => observer.disconnect();
   }, []);
   const blackHoleMass = params.blackHoleMass * M_SUN;
@@ -41,7 +41,7 @@ export function StellarSpaghettificationLab() {
   const swallowedWhole = !disruptsOutsideHorizon;
 
   return (
-    <section ref={sectionRef} className="space-y-5 border-t border-glass-border pt-8">
+    <section className="space-y-5 border-t border-glass-border pt-8">
       <div>
         <div className="label-caps text-primary">Отдельный сценарий · 10</div>
         <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Спагеттификация звезды</h2>
@@ -59,10 +59,12 @@ export function StellarSpaghettificationLab() {
           </Panel>
           <RunControls running={running} onToggle={() => { if (progress >= 1) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
+        <div ref={sceneRef}>
         <VisualizationPanel title="Как звезду растягивают приливные силы" footer="Звезда и линии растяжения показаны схематически, не в масштабе. Деформация иллюстрирует направление приливных сил, а не результат гидродинамического расчёта. Приливный радиус оценён ньютоновской формулой; для близких орбит вокруг чёрной дыры нужны релятивистские поправки.">
           <PhysicsScene3D variant="spaghettification" intensity={stretch} progress={progress} />
           <div className="mt-3 text-xs text-muted-foreground">Стадия приближения: <span className="font-mono text-foreground">{(progress * 100).toFixed(0)}%</span> · коэффициент растяжения на схеме: <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
         </VisualizationPanel>
+        </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ValueCard label="Радиус приливного разрушения" value={formatSci(tidalRadius, 4)} unit="м" note="Оценка rₜ = R★(Mчд/M★)^(1/3)." />
