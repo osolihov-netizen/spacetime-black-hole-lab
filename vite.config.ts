@@ -1,6 +1,6 @@
 // @lovable.dev/vite-tanstack-config already includes the required TanStack Start,
-// React, Tailwind, Nitro and path-alias plugins. Keep this wrapper to avoid
-// duplicate plugin registration.
+ // React, Tailwind, Nitro and path-alias plugins. Keep this wrapper to avoid
+ // duplicate plugin registration.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
@@ -9,18 +9,23 @@ export default defineConfig({
     base: "/spacetime-black-hole-lab/",
   },
   tanstackStart: {
-    // Generate static HTML for every route linked from the home page.
+    // TanStack's separate prerender hook imports dist/server/server.js.
+    // Nitro's github-pages preset intentionally does not emit that server file.
+    // Let Nitro perform the only prerender pass instead.
     prerender: {
-      enabled: true,
-      crawlLinks: true,
-      failOnError: true,
-      retryCount: 0,
-      concurrency: 2,
+      enabled: false,
     },
   },
   nitro: {
     // GitHub Pages serves static files only; do not build a Node.js server.
-    // This preset writes the site to .output/public and adds .nojekyll.
+    // Nitro's crawler writes every discovered route into .output/public.
     preset: "github-pages",
+    prerender: {
+      routes: ["/"],
+      crawlLinks: true,
+      failOnError: true,
+      ignoreStatusCodes: [404],
+      concurrency: 2,
+    },
   },
 });
