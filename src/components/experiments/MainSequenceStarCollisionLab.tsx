@@ -1,4 +1,5 @@
 import { PhysicsScene3D } from "./PhysicsScene3D";
+import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { useEffect, useRef, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
@@ -84,6 +85,7 @@ export function MainSequenceStarCollisionLab() {
         <ValueCard label="Скорость сближения" value={formatSci(speed / 1000, 4)} unit="км/с" note="Ньютоновская оценка из закона сохранения энергии." />
         <ValueCard label="Кинетическая энергия" value={formatSci(kineticEnergy, 4)} unit="Дж" note="Энергия относительного движения двух тел перед контактом." />
       </div>
+      <ExperimentGuide title="Что сталкивается и что мы видим?" reference="Сравниваем расстояние между центрами звёзд с суммой их радиусов; скорость и энергию считаем для относительного движения пары." observe="Проследите последовательность: гравитационное сближение, контакт оболочек, ударная вспышка, выброс вещества и горячий остаток." mechanism="Гравитационная потенциальная энергия переходит в кинетическую. При контакте потоки плазмы тормозятся, нагреваются и создают ударные волны." limits="Радиальная модель упрощена: не учитывает орбитальный момент, магнитные поля, вращение и детальную гидродинамику. Итог зависит от параметров звёзд." />
       <FormulaPanel title="Гравитационное ускорение и скорость столкновения" formula="v = √[2G(m₁+m₂)(1/r − 1/r₀)]">
         m₁ и m₂ — массы звёзд; r₀ — начальное расстояние между центрами; r — текущее расстояние; G — гравитационная постоянная. Формула следует из сохранения механической энергии для радиального падения из покоя. Ускорение относительного движения равно a = G(m₁+m₂)/r². Модель не учитывает столкновение газовых оболочек, ударные волны, излучение и изменение структуры звёзд.
       </FormulaPanel>
