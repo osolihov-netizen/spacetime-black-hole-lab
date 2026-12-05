@@ -57,35 +57,7 @@ export function BinaryNeutronStarLab() {
           <RunControls running={running} onToggle={() => { if (merged) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Орбитальное сближение" footer="Размеры звёзд и траектория схематические. Уменьшение орбиты до контакта рассчитано по формуле Питерса для круговой двойной системы в ведущем квадрупольном приближении. Сам процесс столкновения и остаток показаны условно, не как гидродинамическая или численная ОТО-симуляция.">
-          <svg viewBox="0 0 700 410" className="h-[390px] w-full" role="img" aria-label="Две нейтронные звезды сближаются по спиральным орбитам и образуют общий остаток">
-            <defs>
-              <radialGradient id="binary-glow-one"><stop offset="0" stopColor="#7dd3fc" stopOpacity="0.9" /><stop offset="0.45" stopColor="#38bdf8" stopOpacity="0.55" /><stop offset="1" stopColor="#0284c7" stopOpacity="0" /></radialGradient>
-              <radialGradient id="binary-glow-two"><stop offset="0" stopColor="#fda4af" stopOpacity="0.9" /><stop offset="0.45" stopColor="#fb7185" stopOpacity="0.55" /><stop offset="1" stopColor="#e11d48" stopOpacity="0" /></radialGradient>
-              <radialGradient id="binary-remnant"><stop offset="0" stopColor="#fff7ed" /><stop offset="0.35" stopColor="#fda4af" /><stop offset="1" stopColor="#7c3aed" stopOpacity="0.2" /></radialGradient>
-            </defs>
-            <circle cx="350" cy="205" r="165" fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.12" strokeDasharray="3 8" />
-            {!merged ? (
-              <>
-              <circle cx="350" cy="205" r={Math.max(visualSeparation * 0.75, 8)} fill="none" stroke="var(--primary)" strokeOpacity="0.18" strokeDasharray="3 7" />
-              <path d={`M ${x1} ${y1} Q 350 205 ${x2} ${y2}`} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.28" strokeDasharray="2 5" />
-              <circle cx={x1} cy={y1} r={radius1 * 2.4} fill="url(#binary-glow-one)" />
-              <circle cx={x2} cy={y2} r={radius2 * 2.4} fill="url(#binary-glow-two)" />
-              <circle cx={x1} cy={y1} r={radius1} fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.5" />
-              <circle cx={x2} cy={y2} r={radius2} fill="#fb7185" stroke="#ffe4e6" strokeWidth="1.5" />
-              <circle cx="350" cy="205" r="2.5" fill="var(--foreground)" />
-              </>
-            ) : (
-              <>
-              <circle cx="350" cy="205" r="70" fill="url(#binary-remnant)" />
-              <circle cx="350" cy="205" r="24" fill="#fda4af" stroke="#fff" strokeWidth="2" />
-              <path d="M 270 205 Q 350 125 430 205 Q 350 285 270 205" fill="none" stroke="#fda4af" strokeOpacity="0.8" strokeWidth="2" />
-              <path d="M 245 205 Q 350 85 455 205 Q 350 325 245 205" fill="none" stroke="var(--primary)" strokeOpacity="0.55" strokeWidth="1.5" />
-              <text x="350" y="315" textAnchor="middle" fill="var(--foreground)" fontSize="13">Общий остаток после слияния</text>
-              </>
-            )}
-            <text x="24" y="28" fill="var(--muted-foreground)" fontSize="11">Схема двойной нейтронной системы</text>
-            <text x="350" y="380" textAnchor="middle" fill="var(--muted-foreground)" fontSize="11">{merged ? "Контакт достигнут · дальнейшая динамика не моделируется" : `Расстояние между центрами: ${(separation / 1000).toFixed(1)} км`}</text>
-          </svg>
+          <PhysicsScene3D variant="neutron-stars" progress={progress} intensity={1.25} />
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
           <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>Начало вдохновения</span><span>{(progress * 100).toFixed(1)}%</span><span>Контакт</span></div>
         </VisualizationPanel>

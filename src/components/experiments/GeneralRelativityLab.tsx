@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
+import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { schwarzschildLightDeflection } from "@/lib/experiments";
@@ -55,30 +56,8 @@ export function GeneralRelativityLab() {
           </Panel>
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
-        <VisualizationPanel title="Искривление пространства и путь света" footer="Сетка и траектория — наглядная схема, а не численное решение уравнений Эйнштейна. Отклонение света вычисляется по формуле α ≈ 4GM/(bc²), применимой в слабом поле.">
-          <svg viewBox="0 0 700 390" className="h-[390px] w-full" role="img" aria-label="Схема искривления пространства вокруг массивного тела и отклонения светового луча">
-            <defs>
-              <radialGradient id="gr-hole-glow">
-                <stop offset="0" stopColor="var(--primary)" stopOpacity="0.24" />
-                <stop offset="1" stopColor="var(--primary)" stopOpacity="0" />
-              </radialGradient>
-              <marker id="gr-ray-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-                <path d="M0 0 L6 3 L0 6" fill="none" stroke="var(--amber)" strokeWidth="1.2" />
-              </marker>
-            </defs>
-            <circle cx="350" cy="245" r="150" fill="url(#gr-hole-glow)" />
-            {gridPaths.map((path, index) => <path key={index} d={path} fill="none" stroke="var(--primary)" strokeOpacity="0.34" strokeWidth="1.1" />)}
-            <circle cx="350" cy="245" r="43" fill="#05070d" stroke="var(--primary)" strokeWidth="2" />
-            <circle cx="350" cy="245" r="50" fill="none" stroke="var(--primary)" strokeOpacity="0.3" strokeDasharray="4 6" />
-            <text x="350" y="251" textAnchor="middle" fill="#d8e7ff" fontSize="11">M</text>
-            <path d={`M 28 105 Q 350 ${105 + rayOffset} 672 ${105 + rayOffset * 1.35}`} fill="none" stroke="var(--amber)" strokeWidth="3" strokeLinecap="round" markerEnd="url(#gr-ray-arrow)" />
-            <path d="M28 105 H672" fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.38" strokeWidth="1.2" strokeDasharray="5 6" />
-            <text x="32" y="88" fill="var(--muted-foreground)" fontSize="11">Без гравитации</text>
-            <text x="540" y="105" fill="var(--amber)" fontSize="11">Луч света</text>
-            <path d="M350 295 V350" stroke="var(--muted-foreground)" strokeDasharray="3 4" />
-            <text x="350" y="371" textAnchor="middle" fill="var(--muted-foreground)" fontSize="11">Иллюстрация геометрии пространства</text>
-            <text x="18" y="24" fill="var(--muted-foreground)" fontSize="11">Схематическое представление · не в масштабе</text>
-          </svg>
+        <VisualizationPanel title="Искривление пространства и путь света" footer="Объёмная сетка иллюстрирует геометрию пространства-времени вокруг массы. Это наглядная визуализация, а не численное решение уравнений Эйнштейна; отклонение света рассчитывается отдельно в слабополевом приближении.">
+          <PhysicsScene3D variant="spacetime" intensity={params.massSolar / 8} progress={time % 1} />
           <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-primary" />Сетка пространства</span>
             <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-amber-400" />Отклонённый свет</span>

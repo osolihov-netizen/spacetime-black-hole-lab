@@ -53,26 +53,8 @@ export function OrbitalPrecessionLab() {
           </Panel>
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
-        <VisualizationPanel title="Поворот линии апсид" footer={`Поворот эллипса на рисунке намеренно увеличен в ${DISPLAY_MAGNIFICATION.toLocaleString("ru-RU")} раз, чтобы его можно было увидеть. Числа справа показывают физическое значение без увеличения.`}>
-          <svg viewBox="0 0 700 430" className="h-[390px] w-full" role="img" aria-label="Анимированная эллиптическая орбита с постепенным поворотом перицентра">
-            <defs>
-              <radialGradient id="precession-sun-glow">
-                <stop offset="0" stopColor="#fbbf24" stopOpacity="0.42" />
-                <stop offset="1" stopColor="#fbbf24" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            <circle cx="350" cy="235" r="55" fill="url(#precession-sun-glow)" />
-            <ellipse cx={350 - scale * params.eccentricity} cy="235" rx={scale} ry={ellipseRy} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.45" strokeDasharray="5 7" strokeWidth="1.5" />
-            <g transform={`rotate(${visualRotation} 350 235)`}>
-              <ellipse cx={350 - scale * params.eccentricity} cy="235" rx={scale} ry={ellipseRy} fill="none" stroke="var(--primary)" strokeWidth="2.5" />
-              <circle cx={x} cy={y} r="7" fill="var(--amber)" stroke="#fff" strokeWidth="1.5" />
-              <path d={`M ${350 - scale * params.eccentricity} 235 L ${350 + scale * (1 - params.eccentricity)} 235`} stroke="var(--amber)" strokeOpacity="0.5" strokeDasharray="3 4" />
-            </g>
-            <circle cx="350" cy="235" r="10" fill="#fbbf24" stroke="#fff" strokeWidth="1.5" />
-            <text x="350" y="208" textAnchor="middle" fill="var(--amber)" fontSize="12">Центральная звезда</text>
-            <text x="350" y="405" textAnchor="middle" fill="var(--muted-foreground)" fontSize="11">Пунктир — начальная орбита · сплошная — текущая</text>
-            <text x="20" y="24" fill="var(--muted-foreground)" fontSize="11">Схема · поворот визуально увеличен</text>
-          </svg>
+        <VisualizationPanel title="Поворот линии апсид" footer={`Поворот линии апсид в 3D-сцене визуально усилен в ${DISPLAY_MAGNIFICATION.toLocaleString("ru-RU")} раз. Численные значения прецессии справа не увеличиваются.`}>
+          <PhysicsScene3D variant="precession" eccentricity={params.eccentricity} progress={orbitCount % 1} />
           <div className="mt-2 text-xs text-muted-foreground">Прошло оборотов: <span className="font-mono text-foreground">{orbitLabel}</span> · моделируемое время: <span className="font-mono text-foreground">{(time / YEAR).toFixed(2)} лет</span></div>
         </VisualizationPanel>
       </div>

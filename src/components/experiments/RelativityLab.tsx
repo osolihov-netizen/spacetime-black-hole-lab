@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
+import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { relativityState } from "@/lib/experiments";
@@ -43,31 +44,8 @@ export function RelativityLab() {
           </Panel>
           <RunControls running={running && valid} disabled={!valid} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
-        <VisualizationPanel title="Часы и продольный размер" footer="Верхние часы показывают координатное время неподвижного наблюдателя, нижние — собственное время движущегося тела. Пунктир обозначает собственную длину; высота не сокращается.">
-          <svg viewBox="0 0 520 390" className="h-[410px] w-full" role="img" aria-label="Сравнение замедления времени и сокращения длины">
-            <g transform="translate(120 105)">
-              <circle r="65" fill="var(--background)" stroke="var(--primary)" strokeWidth="2" />
-              <circle r="4" fill="var(--primary)" />
-              <line x1="0" y1="0" x2="0" y2="-44" stroke="var(--primary)" strokeWidth="3" strokeLinecap="round" transform={`rotate(${(time * 30) % 360})`} />
-              <text x="0" y="91" textAnchor="middle" fill="var(--foreground)" fontSize="13">Неподвижные часы</text>
-              <text x="0" y="110" textAnchor="middle" fill="var(--muted-foreground)" fontSize="12">{formatDuration(time)}</text>
-            </g>
-            <g transform="translate(390 105)">
-              <circle r="65" fill="var(--background)" stroke="var(--amber)" strokeWidth="2" />
-              <circle r="4" fill="var(--amber)" />
-              <line x1="0" y1="0" x2="0" y2="-44" stroke="var(--amber)" strokeWidth="3" strokeLinecap="round" transform={`rotate(${(properTime * 30) % 360})`} />
-              <text x="0" y="91" textAnchor="middle" fill="var(--foreground)" fontSize="13">Движущиеся часы</text>
-              <text x="0" y="110" textAnchor="middle" fill="var(--muted-foreground)" fontSize="12">{formatDuration(properTime)}</text>
-            </g>
-            <g transform="translate(260 305)">
-              <rect x={-movingWidth / 2} y="-24" width={movingWidth} height="48" rx="5" fill="var(--primary)" fillOpacity="0.15" stroke="var(--primary)" strokeWidth="2" />
-              <rect x="-125" y="-24" width="250" height="48" rx="5" fill="none" stroke="var(--muted-foreground)" strokeDasharray="6 5" />
-              <path d={`M${-movingWidth / 2},45 H${movingWidth / 2}`} stroke="var(--primary)" />
-              <text x="0" y="66" textAnchor="middle" fill="var(--muted-foreground)" fontSize="12">L = {result ? formatSci(result.movingLength) : "—"} м; высота не меняется</text>
-              <path d={`M${movingWidth / 2 + 18},0 H${movingWidth / 2 + 65} M${movingWidth / 2 + 52},-8 L${movingWidth / 2 + 65},0 L${movingWidth / 2 + 52},8`} fill="none" stroke="var(--amber)" strokeWidth="2" />
-              <text x={movingWidth / 2 + 44} y="-15" textAnchor="middle" fill="var(--amber)" fontSize="12">v</text>
-            </g>
-          </svg>
+        <VisualizationPanel title="Часы и продольный размер" footer="Корабль движется сквозь звёздное поле; при увеличении β усиливается визуальный эффект скоростного пролёта. Фактор Лоренца, замедление времени, сокращение длины и энергия рассчитываются по формулам СТО.">
+          <PhysicsScene3D variant="relativity" beta={beta} />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
