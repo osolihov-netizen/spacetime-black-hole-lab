@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
@@ -10,7 +10,18 @@ const NEUTRON_STAR_RADIUS_KM = 12;
 
 export function BinaryNeutronStarLab() {
   const [params, setParams] = useState(DEFAULTS);
-  const [running, setRunning] = useState(true);
+  const [running, setRunning] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    if (!("IntersectionObserver" in window)) { setRunning(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) { setRunning(true); observer.disconnect(); }
+    }, { rootMargin: "0px 0px -8% 0px" });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
   const m1 = params.mass1 * M_SUN;
   const m2 = params.mass2 * M_SUN;
   const initial = params.separationKm * 1000;
@@ -38,7 +49,7 @@ export function BinaryNeutronStarLab() {
   const speedOfLightFraction = orbitalSpeed / C;
 
   return (
-    <section className="space-y-5 border-t border-glass-border pt-8">
+    <section ref={sectionRef} className="space-y-5 border-t border-glass-border pt-8">
       <div>
         <div className="label-caps text-primary">Отдельный сценарий · 09</div>
         <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Слияние двух нейтронных звёзд</h2>
