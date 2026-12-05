@@ -693,9 +693,16 @@ export function PhysicsScene3D({
       binary.add(holeA, holeB, diskA, diskB);
       const remnant = blackHole(1.78); remnant.scale.setScalar(0.001);
       const remnantDisk = accretionDisk(2.08, 4.25); remnantDisk.rotation.x = Math.PI / 2.1; remnantDisk.scale.setScalar(0.001);
-      const waveRings = Array.from({ length: 4 }, (_, i) => {
-        const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.006, 6, 220), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x62caff : 0xffc36b, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
-        ringMesh.rotation.x = Math.PI / 2; scene.add(ringMesh); return ringMesh;
+      const waveRings = Array.from({ length: 5 }, (_, i) => {
+        // Expanding spherical wavefronts are deliberately high-contrast and distinct
+        // from the starfield; they represent the 3D propagation of merger waves.
+        const material = new THREE.MeshBasicMaterial({
+          color: i % 2 ? 0x36caff : 0xffa34d, wireframe: true, transparent: true,
+          opacity: 0.58, blending: THREE.AdditiveBlending, depthTest: true,
+          depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+        });
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), material);
+        scene.add(shell); return shell;
       });
       const addDiskHotspots=(disk:THREE.Mesh,seed:number)=>{const result:THREE.Mesh[]=[];for(let i=0;i<(isLowMemory?18:42);i++){const a=i*2.39996+seed,r=1.72+(i%13)/13*1.0,hot=new THREE.Mesh(new THREE.SphereGeometry(0.026+(i%3)*0.011,8,6),new THREE.MeshBasicMaterial({color:i%5===0?0xffe7c2:i%5===1?0xffa56c:0x9caebd,transparent:true,opacity:0.48,blending:THREE.AdditiveBlending,depthWrite:false}));hot.position.set(Math.cos(a)*r,Math.sin(a)*r,0.018);disk.add(hot);result.push(hot);}return result;};
       const hotspotsA=addDiskHotspots(diskA,0.4),hotspotsB=addDiskHotspots(diskB,1.7),hotspotsRemnant=addDiskHotspots(remnantDisk,2.9);
@@ -706,7 +713,7 @@ export function PhysicsScene3D({
           const q = -7.2 + j / 96 * 14.4;
           return axis === 0 ? new THREE.Vector3(q, 0, i * 0.6) : new THREE.Vector3(i * 0.6, 0, q);
         });
-        const line = makeLine(pts, axis === 0 ? 0x66594c : 0x82715d, 0.13);
+        const line = makeLine(pts, axis === 0 ? 0x36bfff : 0xffa85e, 0.30);
         gridGroup.add(line); gridLines.push(line);
       }
       point(0xffb77e, 18, 14).position.set(0, 1.2, 0);
@@ -734,15 +741,16 @@ export function PhysicsScene3D({
         hotspotsRemnant.forEach((hot,i)=>{const a=i*2.39996+t*(0.38+0.8/(1+i%8)),r=2.18+(i%13)/13*1.72;hot.position.set(Math.cos(a)*r,Math.sin(a)*r,0.018);hot.scale.setScalar((0.001+finalRing)*0.65*(0.65+0.55*(0.5+0.5*Math.sin(t*1.8+i))));});
         waveRings.forEach((wave, i) => {
           const q = (p * 0.9 + t * 0.08 + i / waveRings.length) % 1;
-          wave.position.set(0, 0, 0); wave.scale.setScalar(0.35 + q * (3.2 + p * 2.1));
-          (wave.material as THREE.MeshBasicMaterial).opacity = (1 - q) * (0.10 + inspiral * 0.10);
+          wave.position.set(0, 0, 0);
+          wave.scale.setScalar(0.42 + q * (5.0 + p * 2.2));
+          (wave.material as THREE.MeshBasicMaterial).opacity = (1 - q) * (0.38 + inspiral * 0.22);
         });
         gridLines.forEach((line) => {
           const attr = line.geometry.attributes.position as THREE.BufferAttribute;
           for (let j = 0; j < attr.count; j++) {
             const x = attr.getX(j), z = attr.getZ(j), r = Math.sqrt((x - ax) ** 2 + (z - az) ** 2) + Math.sqrt((x - bx) ** 2 + (z - bz) ** 2);
             const envelope = Math.exp(-r * r / 24);
-            attr.setY(j, -0.82 * envelope * (0.55 + 0.45 * Math.cos(r * 1.5 - t * 2.5)) * (1 + inspiral) * settings.current.intensity);
+            attr.setY(j, -1.12 * envelope * (0.55 + 0.45 * Math.cos(r * 1.5 - t * 2.5)) * (1 + inspiral) * settings.current.intensity);
           }
           attr.needsUpdate = true;
         });
@@ -765,11 +773,11 @@ export function PhysicsScene3D({
           const v = -extent + (2 * extent * j / steps);
           return axis === 0 ? new THREE.Vector3(v, 0, fixed) : new THREE.Vector3(fixed, 0, v);
         });
-        const line = makeLine(pts, axis === 0 ? 0x45c9ff : 0xffbd78, 0.46);
+        const line = makeLine(pts, axis === 0 ? 0x22c7ff : 0xffa64d, 0.82);
         grid.add(line); gridRows.push(line);
       }
       const wavefronts = Array.from({ length: 5 }, (_, i) => {
-        const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x43caff : 0xffb36b, wireframe: true, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x22caff : 0xffa34d, wireframe: true, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
         scene.add(shell); return shell;
       });
       const particleA = sphere(0.08, 0xd9f7ff, 0.05, 0, 0x8bdcff);
@@ -787,7 +795,7 @@ export function PhysicsScene3D({
         (accB.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.2;
         const massAsymmetry = settings.current.eccentricity;
         bodyB.scale.setScalar(0.8 + massAsymmetry * 0.55);
-        const waveAmp = 0.98 * settings.current.intensity * (1 + massAsymmetry * 0.7);
+        const waveAmp = 1.48 * settings.current.intensity * (1 + massAsymmetry * 0.7);
         gridRows.forEach((line) => {
           const attr = line.geometry.attributes.position as THREE.BufferAttribute;
           for (let j = 0; j < attr.count; j++) {
@@ -803,7 +811,7 @@ export function PhysicsScene3D({
         wavefronts.forEach((shell, i) => {
           const q = (t * (0.12 + p * 0.18) + i * 0.2) % 1;
           shell.scale.setScalar(0.55 + q * 8.0);
-          (shell.material as THREE.MeshBasicMaterial).opacity = (1 - q) * 0.32;
+          (shell.material as THREE.MeshBasicMaterial).opacity = (1 - q) * 0.58;
         });
         particleA.position.set(Math.cos(angle) * separation * 0.5, 0.05, Math.sin(angle) * separation * 0.5);
         particleB.position.set(-particleA.position.x, -0.05, -particleA.position.z);
@@ -1138,13 +1146,13 @@ export function PhysicsScene3D({
         const progress=THREE.MathUtils.clamp(settings.current.progress,0,1);
         const intensity=THREE.MathUtils.clamp(settings.current.intensity,0.5,2.5);
         const tidalStrength=THREE.MathUtils.smoothstep(progress,0.08,0.9);
-        const stretch=1+tidalStrength*(2.8+intensity*0.55);
+        const stretch=1+tidalStrength*(4.2+intensity*1.0);
         const centerX=6.4-progress*4.4;
         const attr=starGeometry.attributes.position as THREE.BufferAttribute;
         for(let i=0;i<attr.count;i++){
           const x=starBase[i*3]!,y=starBase[i*3+1]!,z=starBase[i*3+2]!;
           const localStretch=stretch*(1-0.2*tidalStrength*x/0.62);
-          const pulledX=x*localStretch-tidalStrength*x*x*1.15;
+          const pulledX=x*localStretch-tidalStrength*x*x*1.55;
           const cross=1/Math.sqrt(localStretch);
           attr.setXYZ(i,pulledX,y*cross,z*cross);
         }
