@@ -19,6 +19,10 @@ export default defineConfig({
     server: { entry: "server" },
   },
   nitro: {
-    preset: "github_pages",
+    // Build the SSR service with Nitro's normal server preset. GitHub Pages
+    // publishes only .output/public; the server bundle is not deployed.
+    // The github_pages preset currently sends Nitro's final Vite environment
+    // through an HTML SSR entry and fails under Vite 8/Rolldown.
+    preset: "node-server",
   },
 });
