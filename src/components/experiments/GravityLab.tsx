@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
+import { PhysicsScene3D } from "./PhysicsScene3D";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { circularOrbitSpeed, newtonianForce, orbitalPeriod, orbitState } from "@/lib/experiments";
@@ -61,19 +62,7 @@ export function GravityLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Орбиты относительно центра масс" footer="Траектории рассчитаны по решению уравнения Кеплера. Размеры тел условны; центр масс неподвижен. Изменение масс меняет период и распределение орбит, расстояние — масштаб траекторий.">
-          <svg viewBox="-270 -230 540 460" className="h-[430px] w-full" role="img" aria-label="Рассчитанные орбиты двух тел вокруг общего центра масс">
-            <defs><pattern id="gravity-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M 30 0 L 0 0 0 30" fill="none" stroke="var(--glass-border)" strokeWidth="0.7" /></pattern></defs>
-            <rect x="-270" y="-230" width="540" height="460" fill="url(#gravity-grid)" />
-            <line x1="-250" x2="250" y1="0" y2="0" stroke="var(--glass-border)" strokeDasharray="4 6" />
-            <line x1="0" x2="0" y1="-210" y2="210" stroke="var(--glass-border)" strokeDasharray="4 6" />
-            <path d={paths.first} fill="none" stroke="var(--primary)" strokeWidth="1.4" strokeOpacity="0.65" />
-            <path d={paths.second} fill="none" stroke="var(--amber)" strokeWidth="1.4" strokeOpacity="0.65" />
-            <circle cx={state.x1 * scale} cy={-state.y1 * scale} r={r1} fill="var(--primary)" />
-            <circle cx={state.x2 * scale} cy={-state.y2 * scale} r={r2} fill="var(--amber)" />
-            <circle r="3" fill="var(--foreground)" /><text x="8" y="-8" fill="var(--muted-foreground)" fontSize="11">центр масс</text>
-            <text x={state.x1 * scale} y={-state.y1 * scale - r1 - 9} textAnchor="middle" fill="var(--primary)" fontSize="12">m₁</text>
-            <text x={state.x2 * scale} y={-state.y2 * scale - r2 - 9} textAnchor="middle" fill="var(--amber)" fontSize="12">m₂</text>
-          </svg>
+          <PhysicsScene3D variant="binary-orbit" />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
