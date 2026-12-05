@@ -890,6 +890,30 @@ export function PhysicsScene3D({
       const neutrinos:THREE.Mesh[]=[];for(let i=0;i<2;i++){const n=new THREE.Mesh(new THREE.SphereGeometry(0.045,12,8),new THREE.MeshBasicMaterial({color:0x8bffda,transparent:true,opacity:0,blending:THREE.AdditiveBlending}));scene.add(n);neutrinos.push(n);}
       const positrons:THREE.Mesh[]=[];for(let i=0;i<2;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(0.055,14,10),new THREE.MeshBasicMaterial({color:0xff91d7,transparent:true,opacity:0,blending:THREE.AdditiveBlending}));scene.add(p);positrons.push(p);}
       const flash=new THREE.Mesh(new THREE.SphereGeometry(0.36,32,24),new THREE.MeshBasicMaterial({color:0xfff0bd,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(flash);
+      // Explicitly allocate the moving plasma particles used by the fusion animation.
+      const plasmaCount = isLowMemory ? 120 : 420;
+      const plasmaPos = new Float32Array(plasmaCount * 3);
+      const plasmaVel = new Float32Array(plasmaCount * 3);
+      for (let i = 0; i < plasmaCount; i++) {
+        const k = i * 3;
+        const radius = Math.cbrt(Math.random()) * 0.8;
+        const theta = Math.random() * Math.PI * 2;
+        const z = Math.random() * 2 - 1;
+        const planar = Math.sqrt(1 - z * z);
+        plasmaPos[k] = radius * planar * Math.cos(theta);
+        plasmaPos[k + 1] = radius * planar * Math.sin(theta);
+        plasmaPos[k + 2] = radius * z;
+        plasmaVel[k] = (Math.random() - 0.5) * 0.42;
+        plasmaVel[k + 1] = (Math.random() - 0.5) * 0.42;
+        plasmaVel[k + 2] = (Math.random() - 0.5) * 0.42;
+      }
+      const plasmaGeo = new THREE.BufferGeometry();
+      plasmaGeo.setAttribute("position", new THREE.BufferAttribute(plasmaPos, 3));
+      const plasmaField = new THREE.Points(
+        plasmaGeo,
+        new THREE.PointsMaterial({ color: 0xffb36b, size: 0.035, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+      );
+      scene.add(plasmaField);
       const positions=protons.map(()=>new THREE.Vector3()),velocities=protons.map(()=>new THREE.Vector3());
       let lastTime=0,reactionStart=-100;
       const resetNuclei=()=>{positions.forEach(p=>p.set((Math.random()-0.5)*1.28,(Math.random()-0.5)*1.28,(Math.random()-0.5)*1.28));velocities.forEach(v=>v.set((Math.random()-0.5)*0.95,(Math.random()-0.5)*0.95,(Math.random()-0.5)*0.95));protons.forEach(p=>{p.visible=true;p.scale.setScalar(1);});helium.scale.setScalar(0.001);reactionStart=-100;};
