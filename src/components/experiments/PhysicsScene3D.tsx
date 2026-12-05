@@ -337,7 +337,7 @@ export function PhysicsScene3D({
       const waveRings = [ring(5.2, 0.018, PALETTE.cyan, 0.35), ring(6.1, 0.012, PALETTE.violet, 0.22)];
       waveRings.forEach((r) => { r.rotation.x = Math.PI / 2; r.scale.setScalar(0.2); });
 
-      if (isCollision) {
+      if (isCollision || isNeutron) {
         // Full staged merger: tidal deformation, first contact, shock breakout,
         // ejecta and a hot rotating remnant. The phase is driven by the lab clock.
         const remnant = sphere(1.0, 0xffa34d, 0.16, 0.08, 0xff5b18);
@@ -389,7 +389,7 @@ export function PhysicsScene3D({
           const approach = THREE.MathUtils.smoothstep(p, 0.02, 0.62);
           const impact = THREE.MathUtils.smoothstep(p, 0.56, 0.73);
           const remnantPhase = THREE.MathUtils.smoothstep(p, 0.72, 0.96);
-          const separation = 4.35 - approach * 2.55;
+          const separation = isNeutron ? 3.4 - approach * 2.4 : 4.35 - approach * 2.55;
           const tidal = THREE.MathUtils.smoothstep(p, 0.34, 0.62);
           const merge = THREE.MathUtils.smoothstep(p, 0.68, 0.88);
           const pulse = Math.pow(Math.max(0, 1 - Math.abs(p - 0.72) / 0.12), 2);
