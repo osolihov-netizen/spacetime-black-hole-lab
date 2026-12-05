@@ -33,11 +33,13 @@ jobs:
         run: npm ls nitro vite @tanstack/react-start --depth=0
       - name: Build static site
         run: timeout --signal=TERM --kill-after=30s 10m npm run build
-      - name: Verify static output
+      - name: Prepare GitHub Pages SPA fallback
         run: |
           test -s .output/public/index.html
-          test -f .output/public/.nojekyll
-          echo "Static homepage and GitHub Pages marker are present."
+          cp .output/public/index.html .output/public/404.html
+          touch .output/public/.nojekyll
+          test -s .output/public/404.html
+          echo "SPA entry point, deep-link fallback, and GitHub Pages marker are present."
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
