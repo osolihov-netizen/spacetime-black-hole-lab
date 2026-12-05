@@ -65,6 +65,7 @@ export function BinaryNeutronStarLab() {
             </defs>
             <circle cx="350" cy="205" r="165" fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.12" strokeDasharray="3 8" />
             {!merged ? (
+              <>
               <circle cx="350" cy="205" r={Math.max(visualSeparation * 0.75, 8)} fill="none" stroke="var(--primary)" strokeOpacity="0.18" strokeDasharray="3 7" />
               <path d={`M ${x1} ${y1} Q 350 205 ${x2} ${y2}`} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.28" strokeDasharray="2 5" />
               <circle cx={x1} cy={y1} r={radius1 * 2.4} fill="url(#binary-glow-one)" />
@@ -72,12 +73,15 @@ export function BinaryNeutronStarLab() {
               <circle cx={x1} cy={y1} r={radius1} fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.5" />
               <circle cx={x2} cy={y2} r={radius2} fill="#fb7185" stroke="#ffe4e6" strokeWidth="1.5" />
               <circle cx="350" cy="205" r="2.5" fill="var(--foreground)" />
+              </>
             ) : (
+              <>
               <circle cx="350" cy="205" r="70" fill="url(#binary-remnant)" />
               <circle cx="350" cy="205" r="24" fill="#fda4af" stroke="#fff" strokeWidth="2" />
               <path d="M 270 205 Q 350 125 430 205 Q 350 285 270 205" fill="none" stroke="#fda4af" strokeOpacity="0.8" strokeWidth="2" />
               <path d="M 245 205 Q 350 85 455 205 Q 350 325 245 205" fill="none" stroke="var(--primary)" strokeOpacity="0.55" strokeWidth="1.5" />
               <text x="350" y="315" textAnchor="middle" fill="var(--foreground)" fontSize="13">Общий остаток после слияния</text>
+              </>
             )}
             <text x="24" y="28" fill="var(--muted-foreground)" fontSize="11">Схема двойной нейтронной системы</text>
             <text x="350" y="380" textAnchor="middle" fill="var(--muted-foreground)" fontSize="11">{merged ? "Контакт достигнут · дальнейшая динамика не моделируется" : `Расстояние между центрами: ${(separation / 1000).toFixed(1)} км`}</text>
