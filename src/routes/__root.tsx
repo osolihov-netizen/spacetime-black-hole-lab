@@ -22,14 +22,21 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  const errorStack = error instanceof Error ? error.stack : undefined;
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
+      <div className="w-full max-w-2xl text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">Не удалось загрузить страницу</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Произошла внутренняя ошибка. Попробуйте обновить страницу или вернуться в лабораторию.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Произошла внутренняя ошибка. Техническая причина показана ниже, чтобы её можно было точно исправить.</p>
+        <div role="alert" className="mt-5 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-left">
+          <div className="text-xs font-semibold uppercase tracking-wider text-destructive">Техническая ошибка</div>
+          <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-foreground">{errorMessage}</pre>
+          {errorStack && <details className="mt-3"><summary className="cursor-pointer text-xs text-muted-foreground">Стек ошибки</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[10px] text-muted-foreground">{errorStack}</pre></details>}
+        </div>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button onClick={() => { router.invalidate(); reset(); }} className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">Повторить</button>
-          <a href="/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent">На главную</a>
+          <a href="/spacetime-black-hole-lab/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent">На главную</a>
         </div>
       </div>
     </div>
