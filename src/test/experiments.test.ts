@@ -19,6 +19,9 @@ import {
   tidalAccelerationAcrossStar,
   tidalDisruptionRadius,
   tidalToSelfGravityRatio,
+  mainSequenceRadiusSolar,
+  radialCollisionSpeed,
+  radialCollisionKineticEnergy,
 } from "@/lib/experiments";
 
 describe("гравитационный опыт", () => {
@@ -141,5 +144,26 @@ describe("приливное разрушение звезды", () => {
   it("отношение приливного ускорения к самогравитации равно двум на оценочном радиусе", () => {
     const rt = tidalDisruptionRadius(1e6 * M_SUN, M_SUN, 6.957e8);
     expect(tidalToSelfGravityRatio(1e6 * M_SUN, M_SUN, 6.957e8, rt)).toBeCloseTo(2, 10);
+  });
+});
+
+describe("столкновение обычных звёзд", () => {
+  it("оценивает радиус звезды солнечной массы как один солнечный радиус", () => {
+    expect(mainSequenceRadiusSolar(1)).toBeCloseTo(1, 12);
+    expect(mainSequenceRadiusSolar(4)).toBeCloseTo(4 ** 0.8, 12);
+  });
+  it("скорость радиального падения растёт при уменьшении расстояния", () => {
+    const m1 = M_SUN;
+    const m2 = 0.8 * M_SUN;
+    const v1 = radialCollisionSpeed(m1, m2, 20 * 6.957e8, 10 * 6.957e8);
+    const v2 = radialCollisionSpeed(m1, m2, 20 * 6.957e8, 5 * 6.957e8);
+    expect(v2).toBeGreaterThan(v1);
+  });
+  it("кинетическая энергия использует приведённую массу", () => {
+    const energy = radialCollisionKineticEnergy(M_SUN, M_SUN, 1000);
+    expect(energy).toBeCloseTo(0.25 * M_SUN * 1e6, -10);
+  });
+  it("не допускает расстояние больше начального", () => {
+    expect(() => radialCollisionSpeed(M_SUN, M_SUN, 1e9, 2e9)).toThrow(RangeError);
   });
 });
