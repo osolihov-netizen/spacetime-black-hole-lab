@@ -48,37 +48,7 @@ export function StellarSpaghettificationLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Приливное растяжение" footer="Звезда и линии растяжения показаны схематически, не в масштабе. Деформация иллюстрирует направление приливных сил, а не результат гидродинамического расчёта. Приливный радиус оценён ньютоновской формулой; для близких орбит вокруг чёрной дыры нужны релятивистские поправки.">
-          <svg viewBox="0 0 700 410" className="h-[390px] w-full" role="img" aria-label="Звезда растягивается приливными силами по направлению к чёрной дыре">
-            <defs>
-              <radialGradient id="spaghettification-star"><stop offset="0" stopColor="#fff7ed" /><stop offset="0.35" stopColor="#fbbf24" /><stop offset="0.8" stopColor="#f97316" /><stop offset="1" stopColor="#7c2d12" stopOpacity="0.3" /></radialGradient>
-              <radialGradient id="spaghettification-hole"><stop offset="0" stopColor="#64748b" stopOpacity="0.15" /><stop offset="0.65" stopColor="#020617" /><stop offset="1" stopColor="#000" /></radialGradient>
-              <radialGradient id="spaghettification-disk"><stop offset="0" stopColor="#fef3c7" stopOpacity="0.95" /><stop offset="0.4" stopColor="#f97316" stopOpacity="0.75" /><stop offset="1" stopColor="#7c2d12" stopOpacity="0" /></radialGradient>
-            </defs>
-            <ellipse cx="160" cy="205" rx="115" ry="31" fill="url(#spaghettification-disk)" transform="rotate(-12 160 205)" />
-            <circle cx="160" cy="205" r="67" fill="url(#spaghettification-hole)" stroke="#94a3b8" strokeOpacity="0.25" />
-            <circle cx="160" cy="205" r="42" fill="#020617" stroke="#64748b" strokeWidth="1.5" />
-            <path d="M 105 170 Q 160 145 215 170 M 105 240 Q 160 265 215 240" fill="none" stroke="#f97316" strokeOpacity="0.55" strokeWidth="2" />
-            {swallowedWhole ? (
-              <g>
-                <path d="M 270 205 Q 340 145 410 205 Q 340 265 270 205" fill="none" stroke="var(--muted-foreground)" strokeDasharray="4 6" strokeOpacity="0.5" />
-                <circle cx="475" cy="205" r="24" fill="url(#spaghettification-star)" />
-                <text x="475" y="260" textAnchor="middle" fill="var(--muted-foreground)" fontSize="12">Звезда поглощается целиком</text>
-              </g>
-            ) : (
-              <g transform={`translate(475 205) rotate(${Math.sin(phase) * 3})`}>
-                <ellipse cx="0" cy="0" rx={24 * visibleStretch} ry={24 / Math.sqrt(visibleStretch)} fill="url(#spaghettification-star)" stroke="#fed7aa" strokeWidth="1.5" />
-                <path d={`M ${-24 * visibleStretch} 0 Q 0 ${-10 / visibleStretch} ${24 * visibleStretch} 0`} fill="none" stroke="#fff7ed" strokeOpacity="0.7" strokeWidth="1.5" />
-                <path d={`M ${-24 * visibleStretch} 0 L ${-44 * visibleStretch} -5 M ${24 * visibleStretch} 0 L ${44 * visibleStretch} 5`} stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
-              </g>
-            )}
-            <path d="M 238 205 L 300 205" stroke="var(--muted-foreground)" strokeDasharray="3 6" strokeOpacity="0.5" />
-            <text x="160" y="310" textAnchor="middle" fill="var(--foreground)" fontSize="12">Чёрная дыра</text>
-            <text x="475" y="310" textAnchor="middle" fill="var(--foreground)" fontSize="12">Звезда солнечного типа</text>
-            <text x="350" y="28" textAnchor="middle" fill="var(--muted-foreground)" fontSize="11">Направление приливного растяжения</text>
-            <path d="M 420 70 L 290 70" stroke="#fbbf24" strokeWidth="1.5" strokeLinecap="round" />
-            <path d="M 290 70 L 300 64 M 290 70 L 300 76" stroke="#fbbf24" strokeWidth="1.5" fill="none" />
-            <text x="350" y="55" textAnchor="middle" fill="#fbbf24" fontSize="10">К центру чёрной дыры</text>
-          </svg>
+          <PhysicsScene3D variant="spaghettification" />
           <div className="mt-3 text-xs text-muted-foreground">Модельное время: <span className="font-mono text-foreground">{time.toFixed(1)} с</span> · коэффициент растяжения на схеме: <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
         </VisualizationPanel>
       </div>
