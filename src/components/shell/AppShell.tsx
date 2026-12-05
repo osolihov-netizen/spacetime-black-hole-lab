@@ -9,7 +9,7 @@ import { NAV } from "./nav";
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav aria-label="Разделы" className="flex flex-col gap-0.5">
+    <nav aria-label="Разделы" className="flex max-h-[calc(100dvh-8rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain">
       {NAV.map(({ to, label, icon: Icon }, i) => (
         <Link
           key={to}
@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="ambient min-h-screen text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-glass-border bg-rail px-3 py-5 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-glass-border bg-rail px-3 py-5 lg:flex">
         <div className="px-2"><Brand /></div>
         <div className="label-caps mt-9 mb-2 px-3">Модули</div>
         <NavList />
@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SheetContent side="left" className="w-72 border-glass-border bg-rail p-4">
               <SheetTitle className="sr-only">Навигация</SheetTitle>
               <div className="mb-8 px-2 pt-2"><Brand /></div>
-              <NavList onNavigate={() => setOpen(false)} />
+              <div className="max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain"><NavList onNavigate={() => setOpen(false)} /></div>
             </SheetContent>
           </Sheet>
           <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
