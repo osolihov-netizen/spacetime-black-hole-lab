@@ -89,8 +89,6 @@ export function PhysicsScene3D({
     // Reuse the exact ray-marched black-hole renderer from the Overview hero in single-hole experiments.
     const overviewRaymarch = ["black-hole", "relativistic-jets", "gravitational-lensing", "spaghettification", "spacetime"].includes(variant);
     const rayHoleRadius = variant === "black-hole" ? 1.18 : variant === "relativistic-jets" ? 0.9 : variant === "gravitational-lensing" ? 0.76 : variant === "spacetime" ? 0.78 : 1.35;
-    const rayDiskInner = variant === "black-hole" ? 1.48 : variant === "relativistic-jets" ? 1.12 : variant === "gravitational-lensing" ? 0.96 : variant === "spacetime" ? 1.0 : 1.72;
-    const rayDiskOuter = variant === "black-hole" ? 3.45 : variant === "relativistic-jets" ? 3.55 : variant === "gravitational-lensing" ? 2.05 : variant === "spacetime" ? 2.5 : 3.65;
     const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
     const isLowMemory = isMobile || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
     let renderer: THREE.WebGLRenderer;
@@ -162,7 +160,7 @@ export function PhysicsScene3D({
       uTime: { value: 0 }, uSimT: { value: 0 },
       uCamPos: { value: new THREE.Vector3() }, uCamRot: { value: new THREE.Matrix3() },
       uFov: { value: Math.tan(THREE.MathUtils.degToRad(21)) },
-      uHorizon: { value: 1 }, uDiskIn: { value: rayDiskInner / rayHoleRadius }, uDiskOut: { value: rayDiskOuter / rayHoleRadius },
+      uHorizon: { value: 1 }, uDiskIn: { value: 3 }, uDiskOut: { value: 14 },
       uSpin: { value: 0.35 }, uLensing: { value: 1 }, uGrid: { value: 0 },
       uSteps: { value: isLowMemory ? 88 : 160 },
     } : null;
