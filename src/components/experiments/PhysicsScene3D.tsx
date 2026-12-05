@@ -774,11 +774,8 @@ export function PhysicsScene3D({
         const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x43caff : 0xffb36b, wireframe: true, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
         scene.add(shell); return shell;
       });
-      const particleA = sphere(0.08, 0xd9f7ff, 0.05, 0, 0x8bdcff);
-      const particleB = sphere(0.08, 0xffd7a0, 0.05, 0, 0xffa65c);
       animated.push((t) => {
         const p = THREE.MathUtils.clamp(settings.current.progress, 0, 1);
-        const chirp = 1 + p * 3.4;
         const angle = t * (0.45 + p * 2.2) * settings.current.intensity;
         const separation = 1.85 - p * 1.0;
         bodyA.position.set(Math.cos(angle) * separation * 0.5, 0, Math.sin(angle) * separation * 0.5);
@@ -807,8 +804,6 @@ export function PhysicsScene3D({
           shell.scale.setScalar(0.4 + q * 5.8);
           (shell.material as THREE.MeshBasicMaterial).opacity = (1 - q) * 0.14;
         });
-        particleA.position.set(Math.cos(angle) * separation * 0.5, 0.05, Math.sin(angle) * separation * 0.5);
-        particleB.position.set(-particleA.position.x, -0.05, -particleA.position.z);
       });
       camera.position.set(0, 6.8, 12.0);
     } else if (variant === "supernova") {
