@@ -29,6 +29,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund --legacy-peer-deps
+      - name: Report build toolchain
+        run: npm ls nitro vite @tanstack/react-start --depth=0
       - name: Build static site
         run: timeout --signal=TERM --kill-after=30s 10m npm run build
       - name: Verify static output
