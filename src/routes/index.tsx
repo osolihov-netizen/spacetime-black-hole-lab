@@ -12,6 +12,7 @@ const MODULES = [
   { to: "/relativity", index: "05", title: "Специальная теория относительности", description: "Часы, длина и энергия тела при скорости ниже c." },
   { to: "/general-relativity", index: "07", title: "Общая теория относительности", description: "Искривление пространства-времени, гравитационное замедление часов и отклонение света." },
   { to: "/experiments", index: "06", title: "Собственный эксперимент", description: "Двухщелевая интерференция и накопление отдельных событий." },
+  { to: "/gravity-lab", index: "09", title: "Слияние нейтронных звёзд", description: "Сближение двойной системы, гравитационные волны и стадия контакта." },
 ] as const;
 
 export const Route = createFileRoute("/")({
