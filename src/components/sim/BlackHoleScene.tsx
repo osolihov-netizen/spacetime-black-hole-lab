@@ -33,9 +33,11 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
+    const isLowMemory = isMobile || (navigator.deviceMemory !== undefined && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: isLowMemory ? "low-power" : "high-performance" });
     } catch {
       cbs.current.onError("WebGL is not available in this browser or on this device.");
       return;
@@ -61,7 +63,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       uSpin: { value: 0 },
       uLensing: { value: 1 },
       uGrid: { value: 0 },
-      uSteps: { value: 160 },
+      uSteps: { value: isLowMemory ? 88 : 160 },
     };
     const quadScene = new THREE.Scene();
     const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -71,8 +73,8 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
 
     // Orbiting dust particles drawn over the ray-marched frame.
     const rand = mulberry32(7);
-    const aR = new Float32Array(PARTICLES), aPhi = new Float32Array(PARTICLES), aY = new Float32Array(PARTICLES), aSize = new Float32Array(PARTICLES);
-    for (let i = 0; i < PARTICLES; i++) {
+    const aR = new Float32Array(particleCount), aPhi = new Float32Array(particleCount), aY = new Float32Array(particleCount), aSize = new Float32Array(particleCount);
+    for (let i = 0; i < particleCount; i++) {
       const r = 2.2 + Math.pow(rand(), 0.7) * 16;
       aR[i] = r;
       aPhi[i] = rand() * Math.PI * 2;
@@ -80,7 +82,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       aSize[i] = 0.6 + rand() * 1.8;
     }
     const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PARTICLES * 3), 3));
+    pGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(particleCount * 3), 3));
     pGeo.setAttribute("aR", new THREE.BufferAttribute(aR, 1));
     pGeo.setAttribute("aPhi", new THREE.BufferAttribute(aPhi, 1));
     pGeo.setAttribute("aY", new THREE.BufferAttribute(aY, 1));
@@ -96,9 +98,10 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     pScene.add(points);
     const cam = new THREE.PerspectiveCamera((2 * Math.atan(FOV / 2) * 180) / Math.PI, 1, 0.1, 300);
 
-    const maxPR = Math.min(window.devicePixelRatio || 1, 1.5);
-    let pr = Math.min(1, maxPR);
-    let steps = 160;
+    const maxPR = Math.min(window.devicePixelRatio || 1, isLowMemory ? 1 : 1.5);
+    let pr = isLowMemory ? 0.68 : Math.min(1, maxPR);
+    let steps = isLowMemory ? 88 : 160;
+    const particleCount = isLowMemory ? 420 : PARTICLES;
     let dirty = true;
     let readySent = false;
     let azimuth = 0.9;
@@ -121,7 +124,8 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(el);
-    const unsub = simStore.subscribe(() => { dirty = true; });
+    let raf = 0;
+    const unsub = simStore.subscribe(() => { dirty = true; if (!raf && !document.hidden) raf = requestAnimationFrame(tick); });
 
     const onLost = (e: Event) => {
       e.preventDefault();
@@ -130,9 +134,9 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     renderer.domElement.addEventListener("webglcontextlost", onLost);
 
     const f = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), worldUp = new THREE.Vector3(0, 1, 0);
-    let raf = 0;
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
+      raf = 0;
+      if (document.hidden) return;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       const p = simStore.get();
@@ -143,7 +147,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
         azimuth += dt * 0.03;
       }
       // Quality targets
-      const targetSteps = p.quality === "low" ? 90 : p.quality === "high" ? 220 : steps;
+      const targetSteps = p.quality === "low" ? (isLowMemory ? 60 : 90) : p.quality === "high" ? (isLowMemory ? 140 : 220) : steps;
       if (p.quality === "low" && pr !== 0.6) { pr = 0.6; resize(); }
       if (p.quality === "high" && pr !== maxPR) { pr = maxPR; resize(); }
 
@@ -202,13 +206,20 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       }
       simClock.pixelRatio = pr;
       simClock.steps = targetSteps;
+      if (!p.paused) raf = requestAnimationFrame(tick);
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) { if (raf) cancelAnimationFrame(raf); raf = 0; }
+      else if (!simStore.get().paused || dirty) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     raf = requestAnimationFrame(tick);
 
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
       unsub();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       renderer.domElement.removeEventListener("webglcontextlost", onLost);
       quadGeo.dispose(); quadMat.dispose(); pGeo.dispose(); pMat.dispose();
       renderer.dispose();
