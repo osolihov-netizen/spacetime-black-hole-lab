@@ -10,7 +10,7 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     // GitHub Pages serves this repository below its project-name path.
-    basepath: import.meta.env.BASE_URL.replace(/\\/$/, ""),
+    basepath: import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL.slice(0, -1) : import.meta.env.BASE_URL,
     scrollRestoration: true,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
