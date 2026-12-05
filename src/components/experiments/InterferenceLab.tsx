@@ -3,6 +3,7 @@ import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { createRandom, firstInterferenceMinimum, fringeSpacing, interferenceIntensity } from "@/lib/experiments";
 import { formatSci } from "@/lib/physics";
+import { PhysicsScene3D } from "./PhysicsScene3D";
 
 const DEFAULTS = { wavelengthNm: 550, separationUm: 50, widthUm: 10, screenDistance: 1, photonsPerSecond: 120 };
 const MAX_PHOTONS = 5000;
@@ -153,8 +154,12 @@ export function InterferenceLab() {
           </Panel>
           <RunControls running={running} onToggle={toggle} onReset={reset} />
         </div>
-        <VisualizationPanel title={observePath ? "Экран регистрации · путь измеряется" : "Экран регистрации · интерференция"} footer="Ширина экрана — 0,12 м. Голубой фон — рассчитанное распределение вероятностей; янтарные точки — отдельные события. При измерении пути интерференционный член исключён. Изменение параметров очищает серию.">
-          <canvas ref={canvasRef} className="h-80 w-full rounded-lg border border-glass-border" role="img" aria-label={`Интерференционная картина, зарегистрировано ${count} событий`} />
+        <VisualizationPanel title={observePath ? "3D-установка двух щелей · путь измеряется" : "3D-установка двух щелей · интерференция"} footer="Ширина экрана — 0,12 м. Голубой фон — рассчитанное распределение вероятностей; янтарные точки — отдельные события. При измерении пути интерференционный член исключён. Изменение параметров очищает серию.">
+          <PhysicsScene3D variant="double-slit" observePath={observePath} height={390} />
+          <div className="mt-4 rounded-lg border border-glass-border bg-background/40 p-2">
+            <div className="mb-2 text-[10px] font-mono uppercase tracking-[0.16em] text-muted-foreground">Экран регистрации · рассчитанное распределение вероятностей</div>
+            <canvas ref={canvasRef} className="h-36 w-full rounded-md" role="img" aria-label={`Интерференционная картина, зарегистрировано ${count} событий`} />
+          </div>
           <div className="mt-3 flex items-center justify-between gap-3 font-mono text-xs text-muted-foreground">
             <span>−60 мм</span><span className="text-foreground">{count} / {MAX_PHOTONS} событий</span><span>+60 мм</span>
           </div>
