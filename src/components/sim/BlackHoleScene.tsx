@@ -72,6 +72,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     quadScene.add(new THREE.Mesh(quadGeo, quadMat));
 
     // Orbiting dust particles drawn over the ray-marched frame.
+    const particleCount = isLowMemory ? 420 : PARTICLES;
     const rand = mulberry32(7);
     const aR = new Float32Array(particleCount), aPhi = new Float32Array(particleCount), aY = new Float32Array(particleCount), aSize = new Float32Array(particleCount);
     for (let i = 0; i < particleCount; i++) {
@@ -101,7 +102,6 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     const maxPR = Math.min(window.devicePixelRatio || 1, isLowMemory ? 1 : 1.5);
     let pr = isLowMemory ? 0.68 : Math.min(1, maxPR);
     let steps = isLowMemory ? 88 : 160;
-    const particleCount = isLowMemory ? 420 : PARTICLES;
     let dirty = true;
     let readySent = false;
     let azimuth = 0.9;
