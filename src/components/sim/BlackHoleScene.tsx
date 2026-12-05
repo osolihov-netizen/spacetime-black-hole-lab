@@ -125,7 +125,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     let raf = 0;
-    const unsub = simStore.subscribe(() => { dirty = true; if (!raf && !document.hidden) raf = requestAnimationFrame(tick); });
+    let unsub = () => {};
 
     const onLost = (e: Event) => {
       e.preventDefault();
@@ -208,6 +208,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       simClock.steps = targetSteps;
       if (!p.paused) raf = requestAnimationFrame(tick);
     };
+    unsub = simStore.subscribe(() => { dirty = true; if (!raf && !document.hidden) raf = requestAnimationFrame(tick); });
     const onVisibilityChange = () => {
       if (document.hidden) { if (raf) cancelAnimationFrame(raf); raf = 0; }
       else if (!simStore.get().paused || dirty) { last = performance.now(); raf = requestAnimationFrame(tick); }
