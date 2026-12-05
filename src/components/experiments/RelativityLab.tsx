@@ -44,7 +44,7 @@ export function RelativityLab() {
           </Panel>
           <RunControls running={running && valid} disabled={!valid} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
-        <VisualizationPanel title="Часы и продольный размер" footer="Верхние часы показывают координатное время неподвижного наблюдателя, нижние — собственное время движущегося тела. Пунктир обозначает собственную длину; высота не сокращается.">
+        <VisualizationPanel title="Часы и продольный размер" footer="Корабль движется сквозь звёздное поле; при увеличении β усиливается визуальный эффект скоростного пролёта. Фактор Лоренца, замедление времени, сокращение длины и энергия рассчитываются по формулам СТО.">
           <PhysicsScene3D variant="relativity" beta={beta} />
         </VisualizationPanel>
       </div>
