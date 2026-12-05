@@ -12,6 +12,7 @@ import {
   relativityState,
   solveKepler,
   schwarzschildLightDeflection,
+  schwarzschildPerihelionAdvance,
 } from "@/lib/experiments";
 
 describe("гравитационный опыт", () => {
@@ -81,5 +82,22 @@ describe("общая теория относительности", () => {
   });
   it("отклоняет нулевой параметр удара", () => {
     expect(() => schwarzschildLightDeflection(M_SUN, 0)).toThrow(RangeError);
+  });
+});
+
+
+describe("релятивистская прецессия орбиты", () => {
+  it("даёт для Меркурия около 43 угловых секунд за столетие", () => {
+    const au = 1.495978707e11;
+    const a = 0.3871 * au;
+    const eccentricity = 0.2056;
+    const advance = schwarzschildPerihelionAdvance(M_SUN, a, eccentricity);
+    const period = 2 * Math.PI * Math.sqrt(a ** 3 / (6.6743e-11 * M_SUN));
+    const perCenturyArcsec = advance * 206264.806247 * (100 * 365.25 * 86400 / period);
+    expect(perCenturyArcsec).toBeCloseTo(42.98, 1);
+  });
+  it("отклоняет эксцентриситет вне диапазона [0, 1)", () => {
+    expect(() => schwarzschildPerihelionAdvance(M_SUN, 1e10, 1)).toThrow(RangeError);
+    expect(() => schwarzschildPerihelionAdvance(M_SUN, 1e10, -0.1)).toThrow(RangeError);
   });
 });
