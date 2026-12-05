@@ -82,8 +82,7 @@ export function PhysicsScene3D({
     const initialWidth = Math.max(1, root.clientWidth);
     // Render at up to 3840 internal pixels across the viewport. Cap the scale
     // factor to avoid excessive GPU memory use on narrow/high-DPI displays.
-    const targetPixelRatio = Math.min(3.5, 3840 / initialWidth);
-    renderer.setPixelRatio(Math.min(3.5, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
+    renderer.setPixelRatio(Math.min(2, Math.max(1, window.devicePixelRatio || 1)));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = true;
@@ -102,7 +101,7 @@ export function PhysicsScene3D({
     const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
     key.position.set(5, 9, 7);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 40;
     key.shadow.bias = -0.00008;
@@ -608,10 +607,16 @@ export function PhysicsScene3D({
     renderer.domElement.addEventListener("wheel", wheel, { passive: false });
 
     let frame = 0;
-    const clock = new THREE.Clock();
+    let inViewport = true;
+    let elapsedTime = 0;
+    let lastFrameTime = performance.now();
     const animate = () => {
+      if (!inViewport) { frame = 0; return; }
       frame = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const now = performance.now();
+      elapsedTime += Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+      const t = elapsedTime;
       stars.rotation.y = t * 0.002;
       (stars.material as THREE.PointsMaterial).opacity = 0.82 + Math.sin(t * 0.55) * 0.08;
       key.intensity = 1.3 + Math.max(0.2, settings.current.intensity) * 0.45;
@@ -622,6 +627,19 @@ export function PhysicsScene3D({
       renderer.render(scene, camera);
     };
     animate();
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      const nextVisible = entries.some(entry => entry.isIntersecting);
+      if (!nextVisible && inViewport) {
+        inViewport = false;
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (nextVisible && !inViewport) {
+        inViewport = true;
+        lastFrameTime = performance.now();
+        animate();
+      }
+    }, { rootMargin: "140px 0px" });
+    visibilityObserver.observe(root);
 
     const resize = () => { const w = Math.max(1, root.clientWidth); camera.aspect = w / height; camera.updateProjectionMatrix(); renderer.setSize(w, height); };
     const observer = new ResizeObserver(resize);
@@ -629,6 +647,7 @@ export function PhysicsScene3D({
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      visibilityObserver.disconnect();
       renderer.domElement.removeEventListener("pointerdown", pointerDown);
       renderer.domElement.removeEventListener("pointermove", pointerMove);
       renderer.domElement.removeEventListener("pointerup", pointerUp);
