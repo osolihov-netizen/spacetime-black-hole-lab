@@ -49,6 +49,23 @@ export function RelativityLab() {
           <PhysicsScene3D variant="relativity" beta={beta} />
         </VisualizationPanel>
       </div>
+      <Panel title="Сравнение двух систем отсчёта — один и тот же эксперимент">
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-sky-400/30 bg-sky-400/5 p-4">
+            <div className="label-caps text-sky-300">Наблюдатель A · лаборатория</div>
+            <div className="mt-2 text-sm text-muted-foreground">Часы покоятся относительно лаборатории. Это выбранная система отсчёта, а не абсолютный покой Вселенной.</div>
+            <div className="mt-3 font-mono text-2xl text-foreground">{time.toFixed(2)} с</div>
+            <div className="text-xs text-muted-foreground">Время лабораторных часов</div>
+          </div>
+          <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+            <div className="label-caps text-amber-300">Наблюдатель B · корабль</div>
+            <div className="mt-2 text-sm text-muted-foreground">Часы движутся мимо лаборатории со скоростью {formatSci(beta * 100, 4)}% скорости света.</div>
+            <div className="mt-3 font-mono text-2xl text-foreground">{properTime.toFixed(2)} с</div>
+            <div className="text-xs text-muted-foreground">Собственное время на корабле</div>
+          </div>
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Сравнение делается между одними и теми же событиями в выбранной системе A. За {time.toFixed(2)} с лабораторного времени часы корабля накопили {properTime.toFixed(2)} с. Разница составляет {(time - properTime).toFixed(2)} с. Если изменить систему отсчёта, координатные описания изменятся; измеренное собственное время вдоль каждой траектории остаётся физически определённым.</p>
+      </Panel>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ValueCard label="Фактор Лоренца γ" value={result ? formatSci(result.gamma, 5) : "—"} note="Безразмерный коэффициент." />
         <ValueCard label="1 с собственного времени" value={result ? formatSci(result.coordinateTime, 5) : "—"} unit="с" note="Столько пройдёт у неподвижного наблюдателя." />
