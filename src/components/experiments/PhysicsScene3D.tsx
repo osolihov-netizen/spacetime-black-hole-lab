@@ -85,9 +85,11 @@ export function PhysicsScene3D({
     if (!visible) return;
     const root = host.current;
     if (!root) return;
+    const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
+    const isLowMemory = isMobile || (navigator.deviceMemory !== undefined && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ antialias: !isLowMemory, alpha: true, powerPreference: isLowMemory ? "low-power" : "high-performance" });
     } catch {
       root.dataset.webgl = "unavailable";
       return;
@@ -95,10 +97,10 @@ export function PhysicsScene3D({
     const initialWidth = Math.max(1, root.clientWidth);
     // Render at up to 3840 internal pixels across the viewport. Cap the scale
     // factor to avoid excessive GPU memory use on narrow/high-DPI displays.
-    renderer.setPixelRatio(Math.min(2, Math.max(1, window.devicePixelRatio || 1)));
-    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(Math.min(isLowMemory ? 0.85 : 1.5, window.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = !isLowMemory;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = true;
+    renderer.shadowMap.autoUpdate = !isLowMemory;
     renderer.setSize(initialWidth, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -113,8 +115,8 @@ export function PhysicsScene3D({
     scene.add(new THREE.HemisphereLight(0x9fcaff, 0x080b18, 1.35));
     const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
     key.position.set(5, 9, 7);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.castShadow = !isLowMemory;
+    key.shadow.mapSize.set(isLowMemory ? 256 : 1024, isLowMemory ? 256 : 1024);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 40;
     key.shadow.bias = -0.00008;
@@ -127,7 +129,7 @@ export function PhysicsScene3D({
     scene.add(warm);
 
     // Deep-field stars, distributed in a spherical shell around the experiment.
-    const starCount = 7200;
+    const starCount = isLowMemory ? 1100 : 7200;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -151,7 +153,7 @@ export function PhysicsScene3D({
     const animated: Array<(t: number) => void> = [];
     // Procedural bloom texture: adds a soft optical halo without a post-processing dependency.
     const glowCanvas = document.createElement("canvas");
-    glowCanvas.width = glowCanvas.height = 128;
+    glowCanvas.width = glowCanvas.height = isLowMemory ? 64 : 128;
     const glowContext = glowCanvas.getContext("2d");
     if (glowContext) {
       const gradient = glowContext.createRadialGradient(64, 64, 2, 64, 64, 64);
@@ -167,8 +169,8 @@ export function PhysicsScene3D({
 
     // One reusable plasma map gives luminous bodies a textured photosphere.
     const plasmaCanvas = document.createElement("canvas");
-    plasmaCanvas.width = 2048;
-    plasmaCanvas.height = 1024;
+    plasmaCanvas.width = isLowMemory ? 512 : 2048;
+    plasmaCanvas.height = isLowMemory ? 256 : 1024;
     const plasmaContext = plasmaCanvas.getContext("2d");
     if (plasmaContext) {
       // Multi-scale procedural photosphere: mottled convection cells and fine granular detail.
@@ -210,7 +212,7 @@ export function PhysicsScene3D({
         clearcoat: 0.72, clearcoatRoughness: 0.2,
         sheen: 0.18, sheenRoughness: 0.42,
       });
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 96, 64), material);
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, isLowMemory ? 40 : 96, isLowMemory ? 28 : 64), material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
@@ -218,7 +220,7 @@ export function PhysicsScene3D({
       // A thin Fresnel atmosphere makes luminous bodies read as spherical plasma, not plastic balls.
       if (emissive !== 0x000000) {
         const atmosphere = new THREE.Mesh(
-          new THREE.SphereGeometry(radius * 1.075, 96, 64),
+          new THREE.SphereGeometry(radius * 1.075, isLowMemory ? 32 : 96, isLowMemory ? 20 : 64),
           new THREE.ShaderMaterial({
             uniforms: { uTime: { value: 0 } },
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -232,7 +234,7 @@ export function PhysicsScene3D({
 
         // A second turbulent corona shell gives the photosphere visible depth.
         const corona = new THREE.Mesh(
-          new THREE.SphereGeometry(radius * 1.17, 96, 64),
+          new THREE.SphereGeometry(radius * 1.17, isLowMemory ? 32 : 96, isLowMemory ? 20 : 64),
           new THREE.ShaderMaterial({
             uniforms: { uTime: { value: 0 }, uHeat: { value: new THREE.Color(emissive) } },
             transparent: true, depthWrite: false, side: THREE.BackSide,
@@ -453,7 +455,7 @@ export function PhysicsScene3D({
         const shock = ring(1, 0.055, 0xffe0ad, 0);
         shock.position.y = 0.02;
         const shockShell = new THREE.Mesh(
-          new THREE.SphereGeometry(1, 112, 72),
+          new THREE.SphereGeometry(1, isLowMemory ? 40 : 112, isLowMemory ? 24 : 72),
           new THREE.ShaderMaterial({
             uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 } },
             transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
@@ -462,7 +464,7 @@ export function PhysicsScene3D({
           })
         );
         scene.add(shockShell);
-        const debrisCount = 1500;
+        const debrisCount = isLowMemory ? 360 : 1500;
         const debrisPositions = new Float32Array(debrisCount * 3);
         const debrisDirections = new Float32Array(debrisCount * 3);
         const debrisSpeeds = new Float32Array(debrisCount);
@@ -817,6 +819,7 @@ export function PhysicsScene3D({
       if (!inViewport) { frame = 0; return; }
       frame = requestAnimationFrame(animate);
       const now = performance.now();
+      if (isLowMemory && now - lastFrameTime < 1000 / 30) return;
       elapsedTime += Math.min((now - lastFrameTime) / 1000, 0.05);
       lastFrameTime = now;
       const t = elapsedTime;
