@@ -13,15 +13,15 @@ const DURATION = 24;
 export function MainSequenceStarCollisionLab() {
   const [params, setParams] = useState(DEFAULTS);
   const [running, setRunning] = useState(false);
-  const sectionRef = useRef<HTMLElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
+    const scene = sceneRef.current;
+    if (!scene) return;
     if (!("IntersectionObserver" in window)) { setRunning(true); return; }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) { setRunning(true); observer.disconnect(); }
-    }, { rootMargin: "0px 0px -8% 0px" });
-    observer.observe(section);
+    }, { rootMargin: "0px 0px -15% 0px" });
+    observer.observe(scene);
     return () => observer.disconnect();
   }, []);
   const m1 = params.mass1 * M_SUN;
@@ -52,7 +52,7 @@ export function MainSequenceStarCollisionLab() {
   const totalMass = params.mass1 + params.mass2;
 
   return (
-    <section ref={sectionRef} className="space-y-5 border-t border-glass-border pt-8">
+    <section className="space-y-5 border-t border-glass-border pt-8">
       <div>
         <div className="label-caps text-primary">Отдельный сценарий · 11</div>
         <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Столкновение двух обычных звёзд</h2>
@@ -71,10 +71,12 @@ export function MainSequenceStarCollisionLab() {
           </Panel>
           <RunControls running={running} onToggle={() => { if (collided) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
+        <div ref={sceneRef}>
         <VisualizationPanel title="Гравитационное сближение" footer="Движение рассчитано как радиальное падение двух тел из состояния покоя в ньютоновской модели; ход анимации условно ускорен и не является физическим временем. Радиусы звёзд оценены законом R/R☉ ≈ (M/M☉)^0,8. Реальный исход зависит от углового момента, вращения, магнитных полей, потери массы и гидродинамики; общий остаток здесь схематический.">
           <PhysicsScene3D variant="star-collision" progress={progress} intensity={1.2} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-primary">{stage}</span><span className="font-mono text-muted-foreground">{(progress * 100).toFixed(1)}% · {(speed / 1000).toFixed(1)} км/с</span></div>
         </VisualizationPanel>
+        </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ValueCard label="Общая масса" value={totalMass.toFixed(2)} unit="M☉" note="Сумма масс до столкновения; часть вещества в реальности может быть выброшена." />
