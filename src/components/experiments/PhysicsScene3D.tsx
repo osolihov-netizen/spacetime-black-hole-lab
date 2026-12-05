@@ -79,10 +79,10 @@ export function PhysicsScene3D({
       root.dataset.webgl = "unavailable";
       return;
     }
-    // Render at a high-density internal resolution (up to ~3200 px wide) while
-    // retaining a hard GPU budget for smaller screens.
-    const targetPixelRatio = Math.min(3.2, 3200 / initialWidth);
-    renderer.setPixelRatio(Math.min(3.2, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
+    // Render at up to 3840 internal pixels across the viewport. Secondary scenes
+    // are lazy-mounted so only opened experiments consume this GPU budget.
+    const targetPixelRatio = Math.min(4.8, 3840 / initialWidth);
+    renderer.setPixelRatio(Math.min(4.8, Math.max(window.devicePixelRatio || 1, targetPixelRatio)));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = true;
