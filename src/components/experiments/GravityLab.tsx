@@ -5,6 +5,7 @@ import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { circularOrbitSpeed, newtonianForce, orbitalPeriod, orbitState } from "@/lib/experiments";
 import { M_SUN, formatDuration, formatLength, formatSci } from "@/lib/physics";
 import { BinaryNeutronStarLab } from "@/components/experiments/BinaryNeutronStarLab";
+import { StellarSpaghettificationLab } from "@/components/experiments/StellarSpaghettificationLab";
 
 const DEFAULTS = { logM1: Math.log10(5.9722e24), logM2: Math.log10(M_SUN), logDistance: Math.log10(1.495978707e11), eccentricity: 0.2, daysPerSecond: 20 };
 const MAX_DISTANCE = 5e11;
