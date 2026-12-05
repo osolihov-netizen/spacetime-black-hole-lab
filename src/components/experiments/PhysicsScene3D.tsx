@@ -150,9 +150,45 @@ export function PhysicsScene3D({
     const glowTexture = new THREE.CanvasTexture(glowCanvas);
     glowTexture.colorSpace = THREE.SRGBColorSpace;
 
+    // One reusable plasma map gives luminous bodies a textured photosphere.
+    const plasmaCanvas = document.createElement("canvas");
+    plasmaCanvas.width = 512;
+    plasmaCanvas.height = 256;
+    const plasmaContext = plasmaCanvas.getContext("2d");
+    if (plasmaContext) {
+      const base = plasmaContext.createLinearGradient(0, 0, 0, 256);
+      base.addColorStop(0, "#311326");
+      base.addColorStop(0.48, "#f0783e");
+      base.addColorStop(1, "#32172b");
+      plasmaContext.fillStyle = base;
+      plasmaContext.fillRect(0, 0, 512, 256);
+      for (let i = 0; i < 1900; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 256;
+        const length = 2 + Math.random() * 24;
+        plasmaContext.strokeStyle = i % 5 === 0 ? "rgba(255,225,166,0.24)" : "rgba(40,12,24,0.16)";
+        plasmaContext.lineWidth = 0.5 + Math.random() * 2.2;
+        plasmaContext.beginPath();
+        plasmaContext.moveTo(x, y);
+        plasmaContext.quadraticCurveTo(x + length * 0.45, y + (Math.random() - 0.5) * 12, x + length, y + (Math.random() - 0.5) * 8);
+        plasmaContext.stroke();
+      }
+      const hotCells = plasmaContext.createRadialGradient(260, 125, 8, 260, 125, 190);
+      hotCells.addColorStop(0, "rgba(255,235,190,0.42)");
+      hotCells.addColorStop(0.45, "rgba(255,128,62,0.12)");
+      hotCells.addColorStop(1, "rgba(255,80,40,0)");
+      plasmaContext.fillStyle = hotCells;
+      plasmaContext.fillRect(0, 0, 512, 256);
+    }
+    const plasmaTexture = new THREE.CanvasTexture(plasmaCanvas);
+    plasmaTexture.colorSpace = THREE.SRGBColorSpace;
+    plasmaTexture.wrapS = THREE.RepeatWrapping;
+    plasmaTexture.anisotropy = 4;
+
     const sphere = (radius: number, color: number, roughness = 0.3, metalness = 0.15, emissive = 0x000000) => {
       const material = new THREE.MeshPhysicalMaterial({
         color, roughness, metalness, emissive,
+        map: emissive === 0x000000 ? null : plasmaTexture,
         emissiveIntensity: emissive === 0x000000 ? 0 : 1.65,
         clearcoat: 0.72, clearcoatRoughness: 0.2,
         sheen: 0.18, sheenRoughness: 0.42,
@@ -445,6 +481,7 @@ export function PhysicsScene3D({
       frame = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
       stars.rotation.y = t * 0.002;
+      (stars.material as THREE.PointsMaterial).opacity = 0.82 + Math.sin(t * 0.55) * 0.08;
       key.intensity = 1.3 + Math.max(0.2, settings.current.intensity) * 0.45;
       animated.forEach(update => update(t));
       const phi = THREE.MathUtils.clamp(basePhi + pitch, 0.2, Math.PI - 0.2);
@@ -474,12 +511,14 @@ export function PhysicsScene3D({
       });
       renderer.dispose();
       glowTexture.dispose();
+      plasmaTexture.dispose();
       renderer.domElement.remove();
     };
   }, [variant, height, visible]);
 
   return (
     <div ref={host} className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-[#030711]" style={{ height }} aria-label="Интерактивная трёхмерная физическая симуляция">
+      {!visible && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-xs text-slate-300/70">3D-сцена загрузится при прокрутке к ней</div>}
       <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-2 rounded-full border border-cyan-200/15 bg-slate-950/60 px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-100/80 backdrop-blur">
         <span className="size-1.5 animate-pulse rounded-full bg-cyan-300" /> 3D · realtime
       </div>
