@@ -155,7 +155,11 @@ export function PhysicsScene3D({
       const points = orbit.getPoints(220).map(p => new THREE.Vector3(p.x, 0, p.y));
       scene.add(makeLine(points, isPrecession ? PALETTE.amber : PALETTE.cyan, 0.5));
       const orbit2 = orbit.getPoints(220).map(p => new THREE.Vector3(p.x * 0.74, 0.04, p.y * 0.74));
-      if (isPrecession) scene.add(makeLine(orbit2, PALETTE.violet, 0.55, true));
+      if (isPrecession) {
+        const precessingTrack = makeLine(orbit2, PALETTE.violet, 0.55, true);
+        scene.add(precessingTrack);
+        animated.push((t) => { precessingTrack.rotation.y = t * 0.008; });
+      }
       const a = sphere(isNeutron ? 0.52 : 0.8, isNeutron ? 0xb9e7ff : 0xffc16d, 0.18, 0.3, 0x2e8dff);
       const b = sphere(isNeutron ? 0.48 : 0.68, isNeutron ? 0x9aafff : 0xff814c, 0.2, 0.25, 0x6b42ff);
       point(0x80caff, 24, 8);
