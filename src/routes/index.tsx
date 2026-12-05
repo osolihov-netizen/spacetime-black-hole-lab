@@ -9,7 +9,8 @@ const MODULES = [
   { to: "/gravity-lab", index: "02", title: "Гравитационная лаборатория", description: "Сила Ньютона и движение двух масс вокруг центра масс." },
   { to: "/black-holes", index: "03", title: "Чёрные дыры", description: "Горизонт Керра, ISCO и оценки хокинговского испарения." },
   { to: "/quantum-vacuum", index: "04", title: "Квантовый вакуум", description: "Притяжение идеальных пластин вследствие эффекта Казимира." },
-  { to: "/relativity", index: "05", title: "Теория относительности", description: "Часы, длина и энергия тела при скорости ниже c." },
+  { to: "/relativity", index: "05", title: "Специальная теория относительности", description: "Часы, длина и энергия тела при скорости ниже c." },
+  { to: "/general-relativity", index: "07", title: "Общая теория относительности", description: "Искривление пространства-времени, гравитационное замедление часов и отклонение света." },
   { to: "/experiments", index: "06", title: "Собственный эксперимент", description: "Двухщелевая интерференция и накопление отдельных событий." },
 ] as const;
 
@@ -49,7 +50,7 @@ function Index() {
           <h2 id="modules-title" className="font-display mt-2 text-2xl font-semibold">Проверяйте законы физики параметрами</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Каждый опыт пересчитывает физические величины в единицах СИ и меняет визуализацию в соответствии с выбранной моделью.</p>
         </div>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {MODULES.map((module) => (
             <Link key={module.to} to={module.to} className="glass group rounded-xl p-4 transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring">
               <div className="flex items-center justify-between"><span className="font-mono text-xs text-primary">{module.index}</span><ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden /></div>

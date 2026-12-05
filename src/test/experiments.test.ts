@@ -11,6 +11,7 @@ import {
   orbitalPeriod,
   relativityState,
   solveKepler,
+  schwarzschildLightDeflection,
 } from "@/lib/experiments";
 
 describe("гравитационный опыт", () => {
@@ -69,5 +70,16 @@ describe("двухщелевой опыт", () => {
   });
   it("первый минимум соответствует малому углу λ/d", () => {
     expect(firstInterferenceMinimum(550e-9, 50e-6)).toBeCloseTo(0.011, 3);
+  });
+});
+
+
+describe("общая теория относительности", () => {
+  it("даёт отклонение света 2rs/b в слабом поле", () => {
+    const rs = (2 * 6.6743e-11 * M_SUN) / C ** 2;
+    expect(schwarzschildLightDeflection(M_SUN, 8 * rs)).toBeCloseTo(0.25, 10);
+  });
+  it("отклоняет нулевой параметр удара", () => {
+    expect(() => schwarzschildLightDeflection(M_SUN, 0)).toThrow(RangeError);
   });
 });

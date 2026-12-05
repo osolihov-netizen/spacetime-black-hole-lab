@@ -148,3 +148,11 @@ export function createRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+
+/** Weak-field light deflection by a non-rotating mass: alpha ≈ 4GM/(b c²), radians. */
+export function schwarzschildLightDeflection(mass: number, impactParameter: number): number {
+  assertPositive(mass, "mass");
+  assertPositive(impactParameter, "impactParameter");
+  return (4 * G * mass) / (impactParameter * C ** 2);
+}
