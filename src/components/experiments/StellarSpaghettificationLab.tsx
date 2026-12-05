@@ -34,7 +34,7 @@ export function StellarSpaghettificationLab() {
         <div className="label-caps text-primary">Отдельный сценарий · 10</div>
         <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Спагеттификация звезды</h2>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Ближняя к чёрной дыре сторона звезды притягивается сильнее дальней. Разность гравитационного ускорения растягивает звезду вдоль направления к чёрной дыре и сжимает поперёк. Изменяйте массу чёрной дыры и расстояние до звезды.
+          Что происходит: ближняя сторона звезды испытывает более сильное притяжение, чем дальняя. Эта разность ускорений вытягивает звезду в длинный поток плазмы. Выберите массу чёрной дыры и расстояние в долях радиуса приливного разрушения rₜ; запустите модель, чтобы увидеть приближение и растяжение.
         </p>
       </div>
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -42,14 +42,14 @@ export function StellarSpaghettificationLab() {
           <Panel title="Параметры системы">
             <div className="space-y-5">
               <SliderField id="spaghettification-mass" label="Масса чёрной дыры" value={params.blackHoleMass} min={1e5} max={1e9} step={1e5} displayValue={`${(params.blackHoleMass / 1e6).toFixed(2)} млн M☉`} onChange={(blackHoleMass) => patch({ blackHoleMass })} hint="Масса задаётся в диапазоне от 100 тысяч до миллиарда масс Солнца." />
-              <SliderField id="spaghettification-distance" label="Расстояние до центра" value={params.distanceInTidalRadii} min={0.8} max={5} step={0.05} displayValue={`${params.distanceInTidalRadii.toFixed(2)} rₜ`} onChange={(distanceInTidalRadii) => patch({ distanceInTidalRadii })} hint="rₜ — оценка радиуса приливного разрушения для звезды солнечной массы и радиуса." />
+              <SliderField id="spaghettification-distance" label="Расстояние от центра чёрной дыры" value={params.distanceInTidalRadii} min={0.8} max={5} step={0.05} displayValue={`${params.distanceInTidalRadii.toFixed(2)} rₜ`} onChange={(distanceInTidalRadii) => patch({ distanceInTidalRadii })} hint="1 rₜ — оценочный порог, где приливное воздействие сравнимо с самогравитацией звезды. Меньше 1 rₜ — разрушение становится вероятнее." />
             </div>
           </Panel>
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
-        <VisualizationPanel title="Приливное растяжение" footer="Звезда и линии растяжения показаны схематически, не в масштабе. Деформация иллюстрирует направление приливных сил, а не результат гидродинамического расчёта. Приливный радиус оценён ньютоновской формулой; для близких орбит вокруг чёрной дыры нужны релятивистские поправки.">
-          <PhysicsScene3D variant="spaghettification" intensity={stretch} progress={phase % 1} />
-          <div className="mt-3 text-xs text-muted-foreground">Модельное время: <span className="font-mono text-foreground">{time.toFixed(1)} с</span> · коэффициент растяжения на схеме: <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
+        <VisualizationPanel title="Как звезду растягивают приливные силы" footer="Звезда и линии растяжения показаны схематически, не в масштабе. Деформация иллюстрирует направление приливных сил, а не результат гидродинамического расчёта. Приливный радиус оценён ньютоновской формулой; для близких орбит вокруг чёрной дыры нужны релятивистские поправки.">
+          <PhysicsScene3D variant="spaghettification" intensity={stretch} progress={Math.min(1, time / 18)} />
+          <div className="mt-3 text-xs text-muted-foreground">Стадия приближения: <span className="font-mono text-foreground">{Math.min(100, (time / 18) * 100).toFixed(0)}%</span> · коэффициент растяжения на схеме: <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
