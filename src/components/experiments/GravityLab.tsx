@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
-import { PhysicsScene3D } from "./PhysicsScene3D";
+import { PhysicsScene3D as PhysicsScene3DComponent } from "./PhysicsScene3D";
 import { BinaryNeutronStarLab } from "@/components/experiments/BinaryNeutronStarLab";
 import { MainSequenceStarCollisionLab } from "@/components/experiments/MainSequenceStarCollisionLab";
 import { StellarSpaghettificationLab } from "@/components/experiments/StellarSpaghettificationLab";
@@ -50,7 +50,7 @@ export function GravityLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Орбиты относительно центра масс" footer="Трёхмерная система двух тел вращается вокруг общего центра масс. Орбитальная форма зависит от эксцентриситета; размеры звёзд визуально увеличены и не заданы в одном масштабе с расстоянием.">
-          <PhysicsScene3D variant="binary-orbit" eccentricity={params.eccentricity} progress={(time / period) % 1} />
+          <PhysicsScene3DComponent variant="binary-orbit" eccentricity={params.eccentricity} progress={(time / period) % 1} />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
