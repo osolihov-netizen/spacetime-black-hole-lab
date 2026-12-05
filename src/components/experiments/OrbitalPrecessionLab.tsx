@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
+import { PhysicsScene3D } from "@/components/experiments/PhysicsScene3D";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
 import { schwarzschildPerihelionAdvance, solveKepler } from "@/lib/experiments";
 import { G, M_SUN, YEAR } from "@/lib/physics";
