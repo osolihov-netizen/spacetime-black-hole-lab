@@ -146,14 +146,14 @@ export function PhysicsScene3D({
       starPositions[i * 3 + 1] = radius * Math.cos(phi);
       starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
       const tint = Math.random();
-      starColors[i * 3] = 0.55 + tint * 0.45;
-      starColors[i * 3 + 1] = 0.68 + tint * 0.3;
-      starColors[i * 3 + 2] = 0.85 + tint * 0.15;
+      starColors[i * 3] = 0.2 + tint * 0.3;
+      starColors[i * 3 + 1] = 0.24 + tint * 0.32;
+      starColors[i * 3 + 2] = 0.32 + tint * 0.34;
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
     starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: true, opacity: 0.52, sizeAttenuation: true, depthWrite: false }));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: false, sizeAttenuation: true, depthTest: false, depthWrite: false, fog: false }));\n    stars.renderOrder = -1000; // Draw the dim starfield first, so opaque foreground objects always cover it.
     stars.visible = !overviewRaymarch; // Ray-marched scenes already contain their own sky; this shell would otherwise render in front of it.
     scene.add(stars);
 
