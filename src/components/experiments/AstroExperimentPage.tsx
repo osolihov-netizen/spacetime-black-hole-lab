@@ -114,8 +114,8 @@ export type AstroExperimentId = keyof typeof LABS;
 
 export function AstroExperimentPage({ experiment }: { experiment: AstroExperimentId }) {
   const lab = LABS[experiment];
-  const [progress, setProgress] = useState(0);
-  const [running, setRunning] = useState(experiment === "galaxies");
+  const [progress, setProgress] = useState(experiment === "spaghettification" ? 0.06 : 0);
+  const [running, setRunning] = useState(experiment === "galaxies" || experiment === "spaghettification");
   const [intensity, setIntensity] = useState(1.25);
   const [parameter, setParameter] = useState(0.35);
   const controlLabels: Record<AstroExperimentId, { intensity: string; parameter: string; hint: string; metric: string }> = {
