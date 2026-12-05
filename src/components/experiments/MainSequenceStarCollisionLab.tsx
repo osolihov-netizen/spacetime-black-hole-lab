@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
@@ -26,6 +26,7 @@ export function MainSequenceStarCollisionLab() {
   const speed = radialCollisionSpeed(m1, m2, initial, separation);
   const kineticEnergy = radialCollisionKineticEnergy(m1, m2, speed);
   const collided = progress >= 1;
+  useEffect(() => { if (collided) setRunning(false); }, [collided]);
   const stage = progress < 0.38 ? "Гравитационное сближение" : progress < 0.66 ? "Соприкосновение звёздных оболочек" : progress < 0.88 ? "Ударная вспышка и выброс вещества" : "Горячий общий остаток";
   const center = 350;
   const visualGap = 270 * separation / initial;
