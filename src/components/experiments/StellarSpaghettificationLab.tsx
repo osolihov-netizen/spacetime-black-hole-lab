@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
@@ -21,6 +21,8 @@ export function StellarSpaghettificationLab() {
   const tidalAcceleration = tidalAccelerationAcrossStar(blackHoleMass, starRadius, distance);
   const disruptsOutsideHorizon = tidalRadius > schwarzschild;
   const { time, reset } = useExperimentTime(running, 0.025, `${params.blackHoleMass}:${params.distanceInTidalRadii}`);
+  const progress = Math.min(1, time * 2.1);
+  useEffect(() => { if (progress >= 1) setRunning(false); }, [progress]);
   const stretch = 1 + Math.min(3.2, Math.max(0, ratio - 0.12) * 0.52);
   const visibleStretch = disruptsOutsideHorizon ? stretch : 1;
   const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => ({ ...current, ...value }));
@@ -44,11 +46,11 @@ export function StellarSpaghettificationLab() {
               <SliderField id="spaghettification-distance" label="Расстояние от центра чёрной дыры" value={params.distanceInTidalRadii} min={0.8} max={5} step={0.05} displayValue={`${params.distanceInTidalRadii.toFixed(2)} rₜ`} onChange={(distanceInTidalRadii) => patch({ distanceInTidalRadii })} hint="1 rₜ — оценочный порог, где приливное воздействие сравнимо с самогравитацией звезды. Меньше 1 rₜ — разрушение становится вероятнее." />
             </div>
           </Panel>
-          <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
+          <RunControls running={running} onToggle={() => { if (progress >= 1) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Как звезду растягивают приливные силы" footer="Звезда и линии растяжения показаны схематически, не в масштабе. Деформация иллюстрирует направление приливных сил, а не результат гидродинамического расчёта. Приливный радиус оценён ньютоновской формулой; для близких орбит вокруг чёрной дыры нужны релятивистские поправки.">
-          <PhysicsScene3D variant="spaghettification" intensity={stretch} progress={Math.min(1, time / 18)} />
-          <div className="mt-3 text-xs text-muted-foreground">Стадия приближения: <span className="font-mono text-foreground">{Math.min(100, (time / 18) * 100).toFixed(0)}%</span> · коэффициент растяжения на схеме: <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
+          <PhysicsScene3D variant="spaghettification" intensity={stretch} progress={progress} />
+          <div className="mt-3 text-xs text-muted-foreground">Стадия приближения: <span className="font-mono text-foreground">{(progress * 100).toFixed(0)}%</span> · коэффициент растяжения на схеме: <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
