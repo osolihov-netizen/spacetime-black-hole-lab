@@ -68,18 +68,19 @@ export function GravityLab() {
             <circle cx={state.x1 * scale} cy={-state.y1 * scale} r={r1} fill="var(--primary)" />
             <circle cx={state.x2 * scale} cy={-state.y2 * scale} r={r2} fill="var(--amber)" />
             <circle r="3" fill="var(--foreground)" /><text x="8" y="-8" fill="var(--muted-foreground)" fontSize="11">центр масс</text>
-            <text x={state.x1 * SCALE} y={-state.y1 * SCALE - r1 - 9} textAnchor="middle" fill="var(--primary)" fontSize="12">m₁</text>
-            <text x={state.x2 * SCALE} y={-state.y2 * SCALE - r2 - 9} textAnchor="middle" fill="var(--amber)" fontSize="12">m₂</text>
+            <text x={state.x1 * scale} y={-state.y1 * scale - r1 - 9} textAnchor="middle" fill="var(--primary)" fontSize="12">m₁</text>
+            <text x={state.x2 * scale} y={-state.y2 * scale - r2 - 9} textAnchor="middle" fill="var(--amber)" fontSize="12">m₂</text>
           </svg>
         </VisualizationPanel>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <ValueCard label="Сила притяжения F" value={formatSci(newtonianForce(m1, m2, a))} unit="Н" note="Модуль силы при расстоянии a между телами." />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <ValueCard label="Сила притяжения F" value={formatSci(currentForce)} unit="Н" note="Мгновенная сила — пересчитывается при движении тел." />
+        <ValueCard label="Текущее расстояние r" value={formatLength(currentDistance)} unit="м" note="Расстояние между центрами тел в данный момент." />
         <ValueCard label="Орбитальный период T" value={formatDuration(period)} note="Полный оборот по выбранному эллипсу." />
         <ValueCard label="Круговая скорость при a" value={formatSci(circularOrbitSpeed(m1, m2, a))} unit="м/с" note="Скорость сравнения для e = 0." />
         <ValueCard label="Модельное время" value={formatDuration(time)} note={`Ускорение: ${params.daysPerSecond} сут за секунду.`} />
       </div>
-      <FormulaPanel title="Закон всемирного тяготения" formula="F = G·m₁·m₂ / a²">
+      <FormulaPanel title="Закон всемирного тяготения" formula="F(t) = G·m₁·m₂ / r(t)²">
         G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², массы — в килограммах, r(t) — мгновенное расстояние между телами в метрах. Для эллиптической орбиты r меняется со временем; большая полуось a используется для вычисления периода:  T = 2π√(a³/(G(m₁+m₂))). Это ньютоновская модель без релятивистских поправок и возмущений от других тел.
       </FormulaPanel>
     </div>
