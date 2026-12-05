@@ -58,36 +58,7 @@ export function MainSequenceStarCollisionLab() {
           <RunControls running={running} onToggle={() => { if (collided) reset(); setRunning((value) => !value); }} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Гравитационное сближение" footer="Движение рассчитано как радиальное падение двух тел из состояния покоя в ньютоновской модели; ход анимации условно ускорен и не является физическим временем. Радиусы звёзд оценены законом R/R☉ ≈ (M/M☉)^0,8. Реальный исход зависит от углового момента, вращения, магнитных полей, потери массы и гидродинамики; общий остаток здесь схематический.">
-          <svg viewBox="0 0 700 410" className="h-[390px] w-full" role="img" aria-label="Две звезды главной последовательности сближаются и сливаются">
-            <defs>
-              <radialGradient id="collision-star-a"><stop offset="0" stopColor="#fff7ed" /><stop offset="0.3" stopColor="#fde68a" /><stop offset="0.72" stopColor="#f59e0b" /><stop offset="1" stopColor="#b45309" stopOpacity="0.25" /></radialGradient>
-              <radialGradient id="collision-star-b"><stop offset="0" stopColor="#eff6ff" /><stop offset="0.35" stopColor="#93c5fd" /><stop offset="0.75" stopColor="#3b82f6" /><stop offset="1" stopColor="#1d4ed8" stopOpacity="0.2" /></radialGradient>
-              <radialGradient id="collision-remnant"><stop offset="0" stopColor="#fff7ed" /><stop offset="0.24" stopColor="#fde68a" /><stop offset="0.58" stopColor="#fb923c" /><stop offset="1" stopColor="#ea580c" stopOpacity="0.1" /></radialGradient>
-            </defs>
-            <path d="M 60 205 H 640" stroke="var(--muted-foreground)" strokeOpacity="0.12" strokeDasharray="3 8" />
-            {!collided ? (
-              <g>
-                <path d={`M ${x1} 205 Q 350 140 ${x2} 205`} stroke="var(--muted-foreground)" strokeOpacity="0.2" strokeDasharray="4 6" fill="none" />
-                <circle cx={x1} cy="205" r={visualRadius1 * 2.4} fill="url(#collision-star-a)" opacity="0.26" />
-                <circle cx={x2} cy="205" r={visualRadius2 * 2.4} fill="url(#collision-star-b)" opacity="0.26" />
-                <circle cx={x1} cy="205" r={visualRadius1} fill="url(#collision-star-a)" stroke="#fde68a" strokeOpacity="0.65" />
-                <circle cx={x2} cy="205" r={visualRadius2} fill="url(#collision-star-b)" stroke="#bfdbfe" strokeOpacity="0.65" />
-                {progress > 0.5 && <path d={`M ${x1 + visualRadius1} 205 Q 350 ${180 - 18 * progress} ${x2 - visualRadius2} 205`} stroke="#fb923c" strokeWidth={2 + progress * 5} strokeOpacity={progress * 0.7} fill="none" />}
-                <text x={x1} y="275" textAnchor="middle" fill="var(--foreground)" fontSize="12">Звезда 1</text>
-                <text x={x2} y="275" textAnchor="middle" fill="var(--foreground)" fontSize="12">Звезда 2</text>
-              </g>
-            ) : (
-              <g>
-                <circle cx="350" cy="205" r="100" fill="url(#collision-remnant)" opacity="0.3" />
-                <ellipse cx="350" cy="205" rx="88" ry="62" fill="url(#collision-remnant)" stroke="#fdba74" strokeWidth="1.5" />
-                <path d="M 270 205 Q 350 110 430 205 Q 350 300 270 205" fill="none" stroke="#f97316" strokeOpacity="0.8" strokeWidth="2" />
-                <path d="M 285 205 Q 350 145 415 205" fill="none" stroke="#fef3c7" strokeOpacity="0.8" strokeWidth="2" />
-                <text x="350" y="330" textAnchor="middle" fill="var(--foreground)" fontSize="14">Общий горячий остаток</text>
-              </g>
-            )}
-            <text x="350" y="38" textAnchor="middle" fill="var(--muted-foreground)" fontSize="12">{collided ? "Звёзды соприкоснулись · условный остаток" : "Гравитация ускоряет сближение"}</text>
-            <text x="350" y="375" textAnchor="middle" fill="var(--muted-foreground)" fontSize="11">Схема не в масштабе · расстояние между центрами уменьшается</text>
-          </svg>
+          <PhysicsScene3D variant="star-collision" />
           <div className="mt-3 text-xs text-muted-foreground">Ход сценария: <span className="font-mono text-foreground">{(progress * 100).toFixed(1)}%</span> · скорость сближения: <span className="font-mono text-foreground">{(speed / 1000).toFixed(1)} км/с</span></div>
         </VisualizationPanel>
       </div>
