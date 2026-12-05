@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
@@ -10,7 +10,18 @@ const DEFAULTS = { blackHoleMass: 1e6, distanceInTidalRadii: 2.5 };
 
 export function StellarSpaghettificationLab() {
   const [params, setParams] = useState(DEFAULTS);
-  const [running, setRunning] = useState(true);
+  const [running, setRunning] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    if (!("IntersectionObserver" in window)) { setRunning(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) { setRunning(true); observer.disconnect(); }
+    }, { rootMargin: "0px 0px -8% 0px" });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
   const blackHoleMass = params.blackHoleMass * M_SUN;
   const starMass = M_SUN;
   const starRadius = SOLAR_RADIUS;
@@ -30,7 +41,7 @@ export function StellarSpaghettificationLab() {
   const swallowedWhole = !disruptsOutsideHorizon;
 
   return (
-    <section className="space-y-5 border-t border-glass-border pt-8">
+    <section ref={sectionRef} className="space-y-5 border-t border-glass-border pt-8">
       <div>
         <div className="label-caps text-primary">Отдельный сценарий · 10</div>
         <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Спагеттификация звезды</h2>
