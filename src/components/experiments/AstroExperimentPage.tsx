@@ -112,6 +112,72 @@ const LABS = {
 
 export type AstroExperimentId = keyof typeof LABS;
 
+type ScenePhaseGuide = {
+  stage: string;
+  title: string;
+  description: string;
+  legend: string[];
+};
+
+function getScenePhaseGuide(experiment: AstroExperimentId, progress: number): ScenePhaseGuide | null {
+  if (experiment === "blackHoleMerger") {
+    if (progress < 0.28) return {
+      stage: "ФАЗА 1 · ДВОЙНАЯ СИСТЕМА",
+      title: "Две отдельные чёрные дыры",
+      description: "Они обращаются вокруг общего центра масс. У каждой свой горизонт событий и свой аккреционный диск; между ними пока заметен разрыв.",
+      legend: ["Два тёмных центра — горизонты", "Два диска — горячее вещество вокруг дыр", "Сферические оболочки — уходящие волны"]
+    };
+    if (progress < 0.72) return {
+      stage: "ФАЗА 2 · СПИРАЛЬНОЕ СБЛИЖЕНИЕ",
+      title: "Орбита сжимается",
+      description: "Центры сближаются и вращаются быстрее. Диски начинают перекрываться; волновые возмущения распространяются от системы наружу.",
+      legend: ["Расстояние между центрами уменьшается", "Диски сближаются вместе с дырами", "Оболочки показывают распространение волн"]
+    };
+    if (progress < 0.9) return {
+      stage: "ФАЗА 3 · ФИНАЛЬНОЕ СЛИЯНИЕ",
+      title: "Два горизонта переходят в один",
+      description: "Раздельные компоненты и их диски затухают. В центре формируется единый остаток, а возмущение продолжает уходить наружу.",
+      legend: ["Исходные горизонты исчезают", "Появляется единый остаток", "Волновые оболочки расходятся от центра"]
+    };
+    return {
+      stage: "ФАЗА 4 · ОСТАТОЧНАЯ ЧЁРНАЯ ДЫРА",
+      title: "Сформировался единый остаток",
+      description: "В кадре остаётся одна чёрная дыра с общим аккреционным окружением. Это учебная кинематическая схема, а не численное решение общей теории относительности.",
+      legend: ["Один горизонт событий", "Один остаточный диск", "Волны уже распространяются от источника"]
+    };
+  }
+
+  if (experiment === "waves") {
+    if (progress < 0.3) return {
+      stage: "ФАЗА 1 · ОРБИТАЛЬНОЕ ДВИЖЕНИЕ",
+      title: "Два компактных объекта вращаются",
+      description: "Тёмные тела образуют двойную систему. Сетка вокруг них — условная пространственная поверхность; пока возмущение слабее.",
+      legend: ["Тёмные тела — компоненты двойной системы", "Сетка — условная геометрия пространства", "Сферические фронты — распространение возмущения"]
+    };
+    if (progress < 0.78) return {
+      stage: "ФАЗА 2 · УСИЛЕНИЕ СИГНАЛА",
+      title: "Сближение усиливает гравитационные волны",
+      description: "Орбитальное движение ускоряется. На сетке видна квадрупольная деформация, а прозрачные сферические фронты показывают уходящее возмущение.",
+      legend: ["Волнистая сетка — меняющаяся деформация", "Сферы — фронты, расходящиеся наружу", "Два тела — источник волн"]
+    };
+    return {
+      stage: "ФАЗА 3 · ФИНАЛЬНОЕ СБЛИЖЕНИЕ",
+      title: "Самая быстрая стадия орбиты",
+      description: "Компоненты подходят ближе, орбитальная частота выше. Деформация сетки меняется быстрее; реальные сигналы описывают измеряемой безразмерной амплитудой h(t).",
+      legend: ["Источник — двойная система", "Сетка — качественная деформация пространства", "Фронты — условное распространение волн"]
+    };
+  }
+
+  if (experiment === "jets") return {
+    stage: "КАК ЧИТАТЬ СЦЕНУ",
+    title: "Джеты выходят из полюсов за пределы горизонта",
+    description: "Чёрная область находится в центре. Аккреционный диск лежит в экваториальной плоскости, а две струи направлены вдоль оси вращения — перпендикулярно диску. Их основания вынесены за край горизонта, а не помещены внутрь чёрной дыры.",
+    legend: ["Центральная тёмная область — горизонт событий", "Плоский горячий слой — аккреционный диск", "Две вытянутые струи — полярные джеты"]
+  };
+
+  return null;
+}
+
 export function AstroExperimentPage({ experiment }: { experiment: AstroExperimentId }) {
   const lab = LABS[experiment];
   const [progress, setProgress] = useState(experiment === "spaghettification" ? 0.06 : 0);
@@ -133,6 +199,7 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
     spaghettification: { intensity: "Приливная сила", parameter: "Размер объекта", hint: "Меняет силу растяжения и начальный масштаб падающего объекта.", metric: "Размер объекта" }
   };
   const controls = controlLabels[experiment];
+  const phaseGuide = getScenePhaseGuide(experiment, progress);
 
   useEffect(() => {
     if (!running) return;
@@ -174,6 +241,18 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
         </div>
         <VisualizationPanel title={lab.sceneTitle} footer={lab.footer}>
           <PhysicsScene3D key={sceneKey} variant={lab.variant} height={520} intensity={intensity} progress={progress} running={running} eccentricity={parameter * 0.8} beta={parameter * 0.995} orbitalMassRatio={0.1 + parameter * 0.8} />
+          {phaseGuide && (
+            <div className="mt-4 rounded-lg border border-cyan-300/15 bg-[#07121f]/90 p-4">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-200/75">{phaseGuide.stage}</div>
+              <h3 className="mt-1 text-sm font-semibold text-slate-100">{phaseGuide.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">{phaseGuide.description}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {phaseGuide.legend.map((item) => (
+                  <span key={item} className="rounded-md border border-white/10 bg-white/[0.035] px-2.5 py-1 text-xs text-slate-300">{item}</span>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{running ? "Модель выполняется" : progress >= 1 ? "Процесс завершён" : "Модель готова к запуску"}</span>
             <span className="font-mono tabular-nums text-primary">{(progress * 100).toFixed(1)}%</span>
