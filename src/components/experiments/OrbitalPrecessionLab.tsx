@@ -53,7 +53,7 @@ export function OrbitalPrecessionLab() {
           </Panel>
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
-        <VisualizationPanel title="Поворот линии апсид" footer={`Поворот эллипса на рисунке намеренно увеличен в ${DISPLAY_MAGNIFICATION.toLocaleString("ru-RU")} раз, чтобы его можно было увидеть. Числа справа показывают физическое значение без увеличения.`}>
+        <VisualizationPanel title="Поворот линии апсид" footer={`Поворот линии апсид в 3D-сцене визуально усилен в ${DISPLAY_MAGNIFICATION.toLocaleString("ru-RU")} раз. Численные значения прецессии справа не увеличиваются.`}>
           <PhysicsScene3D variant="precession" eccentricity={params.eccentricity} progress={orbitCount % 1} />
           <div className="mt-2 text-xs text-muted-foreground">Прошло оборотов: <span className="font-mono text-foreground">{orbitLabel}</span> · моделируемое время: <span className="font-mono text-foreground">{(time / YEAR).toFixed(2)} лет</span></div>
         </VisualizationPanel>
