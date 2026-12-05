@@ -13,6 +13,9 @@ import {
   solveKepler,
   schwarzschildLightDeflection,
   schwarzschildPerihelionAdvance,
+  circularBinaryInspiralTime,
+  circularBinarySeparationAtProgress,
+  circularBinaryWaveFrequency,
 } from "@/lib/experiments";
 
 describe("гравитационный опыт", () => {
