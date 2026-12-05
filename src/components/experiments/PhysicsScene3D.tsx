@@ -641,12 +641,12 @@ export function PhysicsScene3D({
       const binary = new THREE.Group(); scene.add(binary);
       const rA = 0.88;
       const rB = 0.58 + THREE.MathUtils.clamp(settings.current.orbitalMassRatio, 0.1, 0.9) * 0.48;
-      const holeA = sphere(rA, 0x010207, 0.02, 0.98);
-      const holeB = sphere(rB, 0x010207, 0.02, 0.98);
+      const holeA = new THREE.Mesh(new THREE.SphereGeometry(rA,isLowMemory?48:112,isLowMemory?32:72),new THREE.MeshBasicMaterial({color:0x000104}));
+      const holeB = new THREE.Mesh(new THREE.SphereGeometry(rB,isLowMemory?48:112,isLowMemory?32:72),new THREE.MeshBasicMaterial({color:0x000104}));
       const diskA = accretionDisk(1.08, 1.9); diskA.rotation.x = Math.PI / 2.08;
       const diskB = accretionDisk(0.82, 1.52); diskB.rotation.x = Math.PI / 2.04;
       binary.add(holeA, holeB, diskA, diskB);
-      const remnant = sphere(1.12, 0x010207, 0.02, 1); remnant.scale.setScalar(0.001);
+      const remnant = new THREE.Mesh(new THREE.SphereGeometry(1.12,isLowMemory?48:112,isLowMemory?32:72),new THREE.MeshBasicMaterial({color:0x000104})); remnant.scale.setScalar(0.001);
       const remnantDisk = accretionDisk(1.15, 2.75); remnantDisk.rotation.x = Math.PI / 2.1; remnantDisk.scale.setScalar(0.001);
       const waveRings = Array.from({ length: 9 }, (_, i) => {
         const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.014, 8, 180), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x9c85ff : 0x63d7ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -1061,26 +1061,15 @@ export function PhysicsScene3D({
     }
 
     else if (variant === "spaghettification") {
-      const hole = sphere(1.35, 0x010208, 0.08, 0.85);
-      const disk = accretionDisk(1.72, 3.55);
-      disk.rotation.x = Math.PI / 2.25;
-      const star = sphere(0.62, 0xffcf83, 0.22, 0.12, 0xff8a35);
-      star.position.set(4.1, 0.25, 0);
-      const stream = new THREE.CatmullRomCurve3([new THREE.Vector3(4.1, 0.25, 0), new THREE.Vector3(3.2, 0.1, 0.1), new THREE.Vector3(2.4, 0.02, 0.15), new THREE.Vector3(1.6, 0, 0.05)]);
-      scene.add(makeLine(stream.getPoints(100), PALETTE.amber, 0.85));
-      const tidal = ring(3.2, 0.018, PALETTE.cyan, 0.3); tidal.rotation.x = Math.PI / 2.25;
-      point(0xff7b36, 38, 10).position.set(0, 1.6, 0);
-      animated.push((t) => {
-        const progress = THREE.MathUtils.clamp(settings.current.progress, 0, 1);
-        const stretch = 1 + Math.max(0, settings.current.intensity - 1) * 0.75 + progress * 1.15;
-        star.scale.set(0.62 * stretch, 0.62 / Math.sqrt(stretch), 0.62 / Math.sqrt(stretch));
-        star.rotation.z = Math.sin(t * 0.45) * 0.05 + progress * 0.08;
-        star.position.set(4.1 - progress * 1.45, 0.25 + Math.sin(t * 0.8) * 0.06, Math.sin(progress * Math.PI) * 0.25);
-        disk.rotation.z = t * 0.08;
-        (disk.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
-        hole.rotation.y = t * 0.04;
-      });
-      camera.position.set(0, 5.6, 12.4);
+      const hole=new THREE.Mesh(new THREE.SphereGeometry(1.35,isLowMemory?64:160,isLowMemory?40:96),new THREE.MeshBasicMaterial({color:0x000104}));scene.add(hole);
+      const disk=accretionDisk(1.72,3.55);disk.rotation.x=Math.PI/2.25;
+      const starGeometry=new THREE.SphereGeometry(0.62,isLowMemory?48:112,isLowMemory?32:72),starBase=(starGeometry.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
+      const star=new THREE.Mesh(starGeometry,new THREE.MeshPhysicalMaterial({color:0xffcf83,roughness:0.32,metalness:0.04,emissive:0xff8a35,emissiveIntensity:0.72,map:plasmaTexture}));scene.add(star);star.position.set(4.1,0.25,0);
+      const debrisCount=isLowMemory?180:640,debrisPos=new Float32Array(debrisCount*3),debrisPhase=new Float32Array(debrisCount),debrisGeo=new THREE.BufferGeometry();for(let i=0;i<debrisCount;i++)debrisPhase[i]=Math.random()*Math.PI*2;debrisGeo.setAttribute("position",new THREE.BufferAttribute(debrisPos,3));const debris=new THREE.Points(debrisGeo,new THREE.PointsMaterial({color:0xffc17c,size:isLowMemory?0.035:0.027,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(debris);
+      const streamPath=new THREE.CatmullRomCurve3([new THREE.Vector3(4.1,0.25,0),new THREE.Vector3(3.2,0.1,0.1),new THREE.Vector3(2.4,0.02,0.15),new THREE.Vector3(1.6,0,0.05)]),streamLine=makeLine(streamPath.getPoints(120),PALETTE.amber,0.5);scene.add(streamLine);
+      const tidal=ring(3.2,0.018,PALETTE.cyan,0.3);tidal.rotation.x=Math.PI/2.25;point(0xff7b36,38,10).position.set(0,1.6,0);
+      animated.push((t)=>{const progress=THREE.MathUtils.clamp(settings.current.progress,0,1),stretch=1+Math.max(0,settings.current.intensity-1)*0.9+progress*3.2,centerX=4.1-progress*1.65,tidalStrength=THREE.MathUtils.smoothstep(progress,0.05,0.92);const attr=starGeometry.attributes.position as THREE.BufferAttribute;for(let i=0;i<attr.count;i++){const x=starBase[i*3]!,y=starBase[i*3+1]!,z=starBase[i*3+2]!,localStretch=stretch*(1+0.22*tidalStrength*x/0.62),cross=1/Math.sqrt(localStretch);attr.setXYZ(i,x*localStretch,y*cross,z*cross);}attr.needsUpdate=true;starGeometry.computeVertexNormals();star.position.set(centerX,0.25+Math.sin(t*0.8)*0.035,Math.sin(progress*Math.PI)*0.2);star.rotation.z=0.045*Math.sin(t*0.45)+progress*0.06;(disk.material as THREE.ShaderMaterial).uniforms.uTime.value=t;disk.rotation.z=t*0.08;hole.rotation.y=t*0.04;(debris.material as THREE.PointsMaterial).opacity=0.08+tidalStrength*0.88;for(let i=0;i<debrisCount;i++){const q=i/debrisCount,phase=debrisPhase[i]!,tail=tidalStrength*q*2.15;debrisPos[i*3]=centerX-0.35-tail;debrisPos[i*3+1]=0.25+Math.sin(phase+t*1.7)*0.035+Math.sin(q*8+t)*0.025;debrisPos[i*3+2]=Math.cos(phase+t*1.25)*0.09*(0.2+q)+Math.sin(q*13+phase)*0.025;}debrisGeo.attributes.position.needsUpdate=true;(streamLine.material as THREE.LineBasicMaterial).opacity=0.42+tidalStrength*0.5;});
+      camera.position.set(0,5.6,12.4);
     }
 
     let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
