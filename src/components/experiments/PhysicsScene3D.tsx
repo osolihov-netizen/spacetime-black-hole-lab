@@ -41,10 +41,6 @@ function makeLine(points: THREE.Vector3[], color: number, opacity = 0.7, dashed 
   return line;
 }
 
-function glow(color: number, strength = 2.2) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
-}
-
 export function PhysicsScene3D({
   variant,
   height = 430,
@@ -141,10 +137,8 @@ export function PhysicsScene3D({
 
     if (variant === "black-hole") {
       const hole = sphere(1.18, 0x010207, 0.08, 0.8);
-      const disk = new THREE.Mesh(
-        new THREE.TorusGeometry(2.25, 0.62, 32, 220),
-        new THREE.MeshPhysicalMaterial({ color: 0xff8b42, emissive: 0xb43d12, emissiveIntensity: 1.9, metalness: 0.22, roughness: 0.25, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
-      );
+      const diskMaterial = new THREE.MeshPhysicalMaterial({ color: 0xff8b42, emissive: 0xb43d12, emissiveIntensity: 1.9, metalness: 0.22, roughness: 0.25, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+      const disk = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.62, 32, 220), diskMaterial);
       disk.rotation.x = Math.PI / 2.18;
       scene.add(disk); disposables.push(disk);
       const inner = ring(1.52, 0.09, 0xffd18a, 0.95);
@@ -154,7 +148,7 @@ export function PhysicsScene3D({
       const halo = ring(1.32, 0.045, 0xffa65b, 0.8);
       halo.rotation.x = Math.PI / 2.18;
       point(0xff7c37, 42, 9).position.set(0, 1.4, 0);
-      animated.push((t) => { disk.rotation.z = t * 0.16; inner.rotation.z = -t * 0.24; outer.rotation.z = t * 0.035; halo.rotation.z = -t * 0.12; hole.rotation.y = t * 0.05; });
+      animated.push((t) => { const gain = Math.max(0.35, settings.current.intensity); disk.rotation.z = (t + settings.current.progress * 8) * 0.16 * gain; diskMaterial.emissiveIntensity = 1.2 + gain * 0.8; inner.rotation.z = -t * 0.24 * gain; outer.rotation.z = t * 0.035; halo.rotation.z = -t * 0.12; hole.rotation.y = t * 0.05; });
       camera.position.set(0, 6.7, 12.4);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
@@ -172,7 +166,7 @@ export function PhysicsScene3D({
       waveRings.forEach((r, i) => { r.rotation.x = Math.PI / 2; r.scale.setScalar(0.2); });
       animated.push((t) => {
         const e = Math.min(0.82, Math.max(0, settings.current.eccentricity));
-        const angle = t * (isNeutron ? 0.8 : 0.38);
+        const angle = (t + settings.current.progress * 10) * (isNeutron ? 0.8 : 0.38);
         const sep = isCollision ? Math.max(0.95, 3.2 - (t % 18) * 0.12) : isNeutron ? Math.max(1.25, 3.4 - (t % 24) * 0.09) : 3.4;
         const x = Math.cos(angle) * sep;
         const z = Math.sin(angle) * sep * (1 - e * 0.45);
@@ -245,10 +239,12 @@ export function PhysicsScene3D({
     }
 
     let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
+    let cameraRadius = camera.position.length();
+    const basePhi = Math.acos(THREE.MathUtils.clamp(camera.position.y / cameraRadius, -1, 1));
     const pointerDown = (event: PointerEvent) => { dragging = true; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId); };
     const pointerMove = (event: PointerEvent) => { if (!dragging) return; yaw += (event.clientX - lastX) * 0.006; pitch = THREE.MathUtils.clamp(pitch + (event.clientY - lastY) * 0.004, -0.85, 0.85); lastX = event.clientX; lastY = event.clientY; };
     const pointerUp = () => { dragging = false; };
-    const wheel = (event: WheelEvent) => { event.preventDefault(); camera.position.multiplyScalar(event.deltaY > 0 ? 1.08 : 0.92); camera.position.clampLength(6, 28); };
+    const wheel = (event: WheelEvent) => { event.preventDefault(); cameraRadius = THREE.MathUtils.clamp(cameraRadius * (event.deltaY > 0 ? 1.08 : 0.92), 6, 28); };
     renderer.domElement.addEventListener("pointerdown", pointerDown);
     renderer.domElement.addEventListener("pointermove", pointerMove);
     renderer.domElement.addEventListener("pointerup", pointerUp);
@@ -262,10 +258,8 @@ export function PhysicsScene3D({
       const t = clock.getElapsedTime();
       stars.rotation.y = t * 0.002;
       animated.forEach(update => update(t));
-      const radius = camera.position.length();
-      const base = new THREE.Vector3(0, camera.position.y, radius);
-      const rotated = base.applyEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
-      camera.position.copy(rotated);
+      const phi = THREE.MathUtils.clamp(basePhi + pitch, 0.2, Math.PI - 0.2);
+      camera.position.set(cameraRadius * Math.sin(phi) * Math.sin(yaw), cameraRadius * Math.cos(phi), cameraRadius * Math.sin(phi) * Math.cos(yaw));
       camera.lookAt(target);
       renderer.render(scene, camera);
     };
