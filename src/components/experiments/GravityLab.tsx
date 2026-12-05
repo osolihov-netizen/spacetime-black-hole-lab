@@ -7,14 +7,13 @@ import { M_SUN, formatDuration, formatLength, formatSci } from "@/lib/physics";
 
 const DEFAULTS = { logM1: Math.log10(5.9722e24), logM2: Math.log10(M_SUN), logDistance: Math.log10(1.495978707e11), eccentricity: 0.2, daysPerSecond: 20 };
 const MAX_DISTANCE = 5e11;
-const SCALE = 210 / MAX_DISTANCE;
 
-function pathFor(body: 1 | 2, period: number, a: number, e: number, m1: number, m2: number): string {
+function pathFor(body: 1 | 2, period: number, a: number, e: number, m1: number, m2: number, scale: number): string {
   return Array.from({ length: 129 }, (_, index) => {
     const point = orbitState((period * index) / 128, a, e, m1, m2);
     const x = body === 1 ? point.x1 : point.x2;
     const y = body === 1 ? point.y1 : point.y2;
-    return `${index === 0 ? "M" : "L"}${(x * SCALE).toFixed(2)},${(-y * SCALE).toFixed(2)}`;
+    return `${index === 0 ? "M" : "L"}${(x * scale).toFixed(2)},${(-y * scale).toFixed(2)}`;
   }).join(" ");
 }
 
@@ -28,10 +27,13 @@ export function GravityLab() {
   const resetKey = `${params.logM1}:${params.logM2}:${params.logDistance}:${params.eccentricity}`;
   const { time, reset } = useExperimentTime(running, params.daysPerSecond * 86400, resetKey);
   const state = orbitState(time, a, params.eccentricity, m1, m2);
+  const scale = 210 / (a * (1 + params.eccentricity));
+  const currentDistance = Math.hypot(state.relativeX, state.relativeY);
+  const currentForce = newtonianForce(m1, m2, currentDistance);
   const paths = useMemo(() => ({
-    first: pathFor(1, period, a, params.eccentricity, m1, m2),
-    second: pathFor(2, period, a, params.eccentricity, m1, m2),
-  }), [period, a, params.eccentricity, m1, m2]);
+    first: pathFor(1, period, a, params.eccentricity, m1, m2, scale),
+    second: pathFor(2, period, a, params.eccentricity, m1, m2, scale),
+  }), [period, a, params.eccentricity, m1, m2, scale]);
   const patch = (value: Partial<typeof DEFAULTS>) => setParams((current) => ({ ...current, ...value }));
   const resetAll = () => { setParams(DEFAULTS); setRunning(false); reset(); };
   const r1 = Math.min(17, Math.max(5, 7 + (params.logM1 - 24) * 1.4));
@@ -63,8 +65,8 @@ export function GravityLab() {
             <line x1="0" x2="0" y1="-210" y2="210" stroke="var(--glass-border)" strokeDasharray="4 6" />
             <path d={paths.first} fill="none" stroke="var(--primary)" strokeWidth="1.4" strokeOpacity="0.65" />
             <path d={paths.second} fill="none" stroke="var(--amber)" strokeWidth="1.4" strokeOpacity="0.65" />
-            <circle cx={state.x1 * SCALE} cy={-state.y1 * SCALE} r={r1} fill="var(--primary)" />
-            <circle cx={state.x2 * SCALE} cy={-state.y2 * SCALE} r={r2} fill="var(--amber)" />
+            <circle cx={state.x1 * scale} cy={-state.y1 * scale} r={r1} fill="var(--primary)" />
+            <circle cx={state.x2 * scale} cy={-state.y2 * scale} r={r2} fill="var(--amber)" />
             <circle r="3" fill="var(--foreground)" /><text x="8" y="-8" fill="var(--muted-foreground)" fontSize="11">центр масс</text>
             <text x={state.x1 * SCALE} y={-state.y1 * SCALE - r1 - 9} textAnchor="middle" fill="var(--primary)" fontSize="12">m₁</text>
             <text x={state.x2 * SCALE} y={-state.y2 * SCALE - r2 - 9} textAnchor="middle" fill="var(--amber)" fontSize="12">m₂</text>
@@ -78,7 +80,7 @@ export function GravityLab() {
         <ValueCard label="Модельное время" value={formatDuration(time)} note={`Ускорение: ${params.daysPerSecond} сут за секунду.`} />
       </div>
       <FormulaPanel title="Закон всемирного тяготения" formula="F = G·m₁·m₂ / a²">
-        G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², массы — в килограммах, расстояние — в метрах. Период: T = 2π√(a³/(G(m₁+m₂))). Это ньютоновская модель без релятивистских поправок и возмущений от других тел.
+        G = 6,6743 × 10⁻¹¹ м³·кг⁻¹·с⁻², массы — в килограммах, r(t) — мгновенное расстояние между телами в метрах. Для эллиптической орбиты r меняется со временем; большая полуось a используется для вычисления периода:  T = 2π√(a³/(G(m₁+m₂))). Это ньютоновская модель без релятивистских поправок и возмущений от других тел.
       </FormulaPanel>
     </div>
   );
