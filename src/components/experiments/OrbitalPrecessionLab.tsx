@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { Panel } from "@/components/lab/PageHeader";
 import { useExperimentTime } from "@/hooks/use-experiment-time";
-import { schwarzschildPerihelionAdvance } from "@/lib/experiments";
-import { M_SUN, YEAR } from "@/lib/physics";
+import { schwarzschildPerihelionAdvance, solveKepler } from "@/lib/experiments";
+import { G, M_SUN, YEAR } from "@/lib/physics";
 
 const AU = 1.495978707e11;
 const ARCSEC_PER_RADIAN = 206264.806247;
@@ -17,14 +17,14 @@ export function OrbitalPrecessionLab() {
   const semiMajorAxis = params.semiMajorAu * AU;
   const advancePerOrbit = schwarzschildPerihelionAdvance(mass, semiMajorAxis, params.eccentricity);
   const advanceArcsec = advancePerOrbit * ARCSEC_PER_RADIAN;
-  const period = Math.sqrt(4 * Math.PI ** 2 * semiMajorAxis ** 3 / (6.6743e-11 * mass));
+  const period = 2 * Math.PI * Math.sqrt(semiMajorAxis ** 3 / (G * mass));
   const orbitsPerCentury = (100 * YEAR) / period;
   const centuryAdvance = advanceArcsec * orbitsPerCentury;
   const { time, reset } = useExperimentTime(running, YEAR * 0.5, `${params.massSolar}:${params.semiMajorAu}:${params.eccentricity}`);
   const orbitCount = time / period;
   const phase = (2 * Math.PI * orbitCount) % (2 * Math.PI);
   const visualRotation = orbitCount * advancePerOrbit * DISPLAY_MAGNIFICATION * 180 / Math.PI;
-  const eccentricAnomaly = phase;
+  const eccentricAnomaly = solveKepler(phase, params.eccentricity);
   const scale = 165;
   const x = 350 + scale * (Math.cos(eccentricAnomaly) - params.eccentricity);
   const y = 235 - scale * Math.sqrt(1 - params.eccentricity ** 2) * Math.sin(eccentricAnomaly);
