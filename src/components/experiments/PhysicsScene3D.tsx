@@ -1883,14 +1883,15 @@ export function PhysicsScene3D({
 
         const axis = -0.58, ca = Math.cos(axis), sa = Math.sin(axis);
         for (let i = 0; i < cloudCount; i++) {
-          const phase = (cloudPhase[i]! + t * (0.0025 + 0.0035 / (0.35 + cloudSide[i]! * 0.5 + 0.6))) % 1;
+          const sideSeed = cloudSide[i]!;
+          const phase = (cloudPhase[i]! + t * (0.0025 + 0.0035 / (0.35 + sideSeed * 0.5 + 0.6))) % 1;
           const radius = 1.05 + phase * (1.15 + diskGrowth * 3.25);
-          const angle = phase * Math.PI * 2 + cloudSide[i]! * 0.7 + t * (0.08 + 0.12 / radius);
-          const clump = 0.72 + 0.28 * Math.sin(phase * 31 + cloudSide[i]! * 13);
-          const radialJitter = cloudSide[i]! * (0.06 + diskGrowth * 0.16);
+          const angle = phase * Math.PI * 2 + sideSeed * 0.7 + t * (0.08 + 0.12 / radius);
+          const clump = 0.72 + 0.28 * Math.sin(phase * 31 + sideSeed * 13);
+          const radialJitter = sideSeed * (0.06 + diskGrowth * 0.16);
           const x = Math.cos(angle) * (radius + radialJitter) * clump;
           const y = Math.sin(angle) * (radius + radialJitter) * 0.42 * clump;
-          const z = Math.sin(angle * 2.1 + t * 0.6 + cloudSide[i] * 5) * (0.07 + diskGrowth * 0.24);
+          const z = Math.sin(angle * 2.1 + t * 0.6 + sideSeed * 5) * (0.07 + diskGrowth * 0.24);
           cloudPositions[i * 3] = x * ca - y * sa;
           cloudPositions[i * 3 + 1] = x * sa + y * ca;
           cloudPositions[i * 3 + 2] = z;
