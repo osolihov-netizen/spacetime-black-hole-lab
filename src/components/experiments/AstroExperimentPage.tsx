@@ -251,7 +251,7 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
         const next = Math.min(1, value + delta * 0.075);
         return next;
       });
-    }, 40);
+    }, 50);
     return () => window.clearInterval(id);
   }, [running]);
   useEffect(() => { if (progress >= 1) setRunning(false); }, [progress]);
