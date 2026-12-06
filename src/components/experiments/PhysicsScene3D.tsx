@@ -685,7 +685,7 @@ export function PhysicsScene3D({
         const waveRadius = 0.35 + waveAge * 12.5;
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
         for (let v = 0; v < gridPositions.count; v++) {
-          const x = gridBase[v * 3], z = gridBase[v * 3 + 2];
+          const x = gridBase[v * 3], z = gridBase[v * 3 + 1];
           const radius = Math.sqrt(x * x + z * z);
           const distance = radius - waveRadius;
           const packet = Math.exp(-(distance * distance) / 0.62);
