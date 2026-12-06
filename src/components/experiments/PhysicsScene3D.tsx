@@ -10,6 +10,7 @@ export type PhysicsSceneVariant =
   | "relativity"
   | "double-slit"
   | "neutron-stars"
+  | "kilonova"
   | "star-collision"
   | "spaghettification"
   | "precession"
@@ -472,8 +473,9 @@ export function PhysicsScene3D({
         hole.rotation.y = t * 0.018;
       });
       camera.position.set(0, 6.7, 12.4);
-    } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
+    } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "kilonova" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
+      const isKilonova = variant === "kilonova";
       const isCollision = variant === "star-collision";
       const isPrecession = variant === "precession";
       const orbit = new THREE.EllipseCurve(0, 0, 4.0, 2.7, 0, Math.PI * 2, false, 0);
@@ -487,16 +489,16 @@ export function PhysicsScene3D({
         scene.add(precessingTrack);
         animated.push((t) => { precessingTrack.rotation.y = t * 0.008; });
       }
-      const a = sphere(isNeutron ? 0.52 : isCollision ? 0.98 : 0.8, isNeutron ? 0xb9e7ff : 0xffc16d, 0.18, 0.3, isCollision ? 0xff6b22 : 0x2e8dff);
-      const b = sphere(isNeutron ? 0.48 : isCollision ? 0.82 : 0.68, isNeutron ? 0x9aafff : 0xff814c, 0.2, 0.25, isCollision ? 0xff351c : 0x6b42ff);
+      const a = sphere(isNeutron || isKilonova ? 0.52 : isCollision ? 0.98 : 0.8, isKilonova ? 0xd9efff : isNeutron ? 0xb9e7ff : 0xffc16d, 0.18, 0.3, isKilonova ? 0x6fbdff : isCollision ? 0xff6b22 : 0x2e8dff);
+      const b = sphere(isNeutron || isKilonova ? 0.48 : isCollision ? 0.82 : 0.68, isKilonova ? 0xc2d5ff : isNeutron ? 0x9aafff : 0xff814c, 0.2, 0.25, isKilonova ? 0x7d8fff : isCollision ? 0xff351c : 0x6b42ff);
       point(0x80caff, 24, 8);
       const waveRings = [ring(3.8, 0.018, PALETTE.cyan, 0.35), ring(4.5, 0.012, PALETTE.violet, 0.22)];
       waveRings.forEach((r) => { r.rotation.x = Math.PI / 2; r.scale.setScalar(0.2); });
 
-      if (isCollision || isNeutron) {
+      if (isCollision || isNeutron || isKilonova) {
         // Full staged merger: tidal deformation, first contact, shock breakout,
         // ejecta and a hot rotating remnant. The phase is driven by the lab clock.
-        const remnant = sphere(1.0, 0xffa34d, 0.16, 0.08, 0xff5b18);
+        const remnant = sphere(1.0, isKilonova ? 0xe6c8ff : 0xffa34d, 0.16, 0.08, isKilonova ? 0x8b6dff : 0xff5b18);
         remnant.scale.setScalar(0.001);
         const shock = ring(1, 0.055, 0xffe0ad, 0);
         shock.position.y = 0.02;
@@ -516,25 +518,25 @@ export function PhysicsScene3D({
         const debrisSpeeds = new Float32Array(debrisCount);
         const debrisPhases = new Float32Array(debrisCount);
         for (let i = 0; i < debrisCount; i++) {
-          const y = Math.random() * 2 - 1;
+          const y = isKilonova ? (Math.random() - 0.5) * 0.62 : Math.random() * 2 - 1;
           const angle = Math.random() * Math.PI * 2;
           const planar = Math.sqrt(1 - y * y);
           debrisDirections[i * 3] = Math.cos(angle) * planar;
           debrisDirections[i * 3 + 1] = y;
           debrisDirections[i * 3 + 2] = Math.sin(angle) * planar;
-          debrisSpeeds[i] = 1.0 + Math.random() * 4.8;
+          debrisSpeeds[i] = 1.0 + Math.random() * (isKilonova ? 3.8 : 4.8);
           debrisPhases[i] = Math.random() * Math.PI * 2;
         }
         const debrisGeometry = new THREE.BufferGeometry();
         debrisGeometry.setAttribute("position", new THREE.BufferAttribute(debrisPositions, 3));
-        const debrisMaterial = new THREE.PointsMaterial({ color: 0xffb36c, size: 0.085, transparent: true, opacity: 0, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        const debrisMaterial = new THREE.PointsMaterial({ color: isKilonova ? 0xd6b5ff : 0xffb36c, size: isKilonova ? 0.075 : 0.085, transparent: true, opacity: 0, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false });
         const debris = new THREE.Points(debrisGeometry, debrisMaterial);
         scene.add(debris);
-        const burstLight = point(0xff8a3d, 0, 22);
+        const burstLight = point(isKilonova ? 0xb9caff : 0xff8a3d, 0, 22);
         burstLight.position.set(0, 0.3, 0);
-        const corona = ring(1.25, 0.035, 0xff713f, 0);
+        const corona = ring(1.25, 0.035, isKilonova ? 0x9d8dff : 0xff713f, 0);
         corona.rotation.x = Math.PI / 2;
-        const plumeA = new THREE.Mesh(new THREE.ConeGeometry(0.32, 2.8, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa35b, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+        const plumeA = new THREE.Mesh(new THREE.ConeGeometry(isKilonova ? 0.19 : 0.32, 2.8, 32, 1, true), new THREE.MeshBasicMaterial({ color: isKilonova ? 0x76bfff : 0xffa35b, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
         const plumeB = plumeA.clone();
         plumeA.position.set(0, 1.65, 0);
         plumeB.position.set(0, -1.65, 0);
@@ -545,7 +547,7 @@ export function PhysicsScene3D({
           const approach = THREE.MathUtils.smoothstep(p, 0.02, 0.62);
           const impact = THREE.MathUtils.smoothstep(p, 0.56, 0.73);
           const remnantPhase = THREE.MathUtils.smoothstep(p, 0.72, 0.96);
-          const separation = isNeutron ? 3.4 - approach * 2.4 : 4.35 - approach * 2.55;
+          const separation = isNeutron || isKilonova ? 3.4 - approach * 2.4 : 4.35 - approach * 2.55;
           const tidal = THREE.MathUtils.smoothstep(p, 0.34, 0.62);
           const merge = THREE.MathUtils.smoothstep(p, 0.68, 0.88);
           const pulse = Math.pow(Math.max(0, 1 - Math.abs(p - 0.72) / 0.12), 2);
@@ -583,7 +585,7 @@ export function PhysicsScene3D({
           burstLight.intensity = 85 * pulse + 28 * impact * (1 - remnantPhase * 0.6);
           corona.scale.setScalar(0.65 + impact * 1.7 + pulse * 0.7);
           (corona.material as THREE.MeshBasicMaterial).opacity = impact * (1 - remnantPhase * 0.5) * 0.72;
-          const plumeOpacity = impact * (1 - remnantPhase * 0.6) * 0.32;
+          const plumeOpacity = impact * (1 - remnantPhase * 0.6) * (isKilonova ? 0.46 : 0.32);
           (plumeA.material as THREE.MeshBasicMaterial).opacity = plumeOpacity;
           (plumeB.material as THREE.MeshBasicMaterial).opacity = plumeOpacity;
           plumeA.scale.set(1 + impact * 1.8, 0.25 + impact * 0.95, 1 + impact * 1.8);
@@ -614,7 +616,7 @@ export function PhysicsScene3D({
         });
       }
       if (isPrecession) camera.position.set(0, 8.5, 13.4);
-      if (isCollision) camera.position.set(0, 6.4, 13.8);
+      if (isCollision || isKilonova) camera.position.set(0, 6.4, 13.8);
     } else if (variant === "pulsar") {
       const pulsar = new THREE.Group();
       scene.add(pulsar);
