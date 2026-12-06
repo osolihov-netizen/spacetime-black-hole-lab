@@ -744,42 +744,42 @@ export function PhysicsScene3D({
         // source is the binary's barycentre (the merger centre), never each particle
         // or every point of the grid.
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
-        const waveActivity = 0.62 + 0.38 * THREE.MathUtils.smoothstep(p, 0.28, 0.78);
-        const wavefrontRadius = 1.2 + t * 1.75 + THREE.MathUtils.smoothstep(p, 0.18, 0.82) * 5.5;
+        // A continuously emitted quadrupolar wave train. Every crest is a
+        // constant-phase surface born at r=0 and carried outward at waveSpeed;
+        // there is no offset Gaussian packet that makes the first crest appear
+        // several scene units away from the merger centre.
+        const waveActivity = 0.42 + 0.58 * THREE.MathUtils.smoothstep(p, 0.22, 0.78);
+        const waveSpeed = 1.9;
+        const waveTime = Math.max(0, t - 0.12);
+        const wavePhaseTime = waveTime * waveSpeed;
         for (let v = 0; v < gridVertexCount; v++) {
           const x = gridBaseX[v], z = gridBaseZ[v];
           const dxA = x - starA.position.x, dzA = z - starA.position.z;
           const dxB = x - starB.position.x, dzB = z - starB.position.z;
           const rA2 = dxA * dxA + dzA * dzA;
           const rB2 = dxB * dxB + dzB * dzB;
-          // Smooth local wells: the fabric remains curved even before the merger
-          // and each depression is centred directly beneath its moving star.
+          // The two near-field gravity wells stay attached to the neutron stars.
           const gravityWellA = -1.12 * Math.exp(-rA2 / 1.65);
           const gravityWellB = -1.08 * Math.exp(-rB2 / 1.55);
           const radius = Math.sqrt(x * x + z * z);
           const theta = Math.atan2(z, x);
           const quadrupole = Math.cos(2 * (theta - angle));
-          // A finite outgoing wave train: its crests form expanding fronts centred
-          // on the binary's centre of mass. The Gaussian envelope prevents the
-          // entire grid from rippling simultaneously or looking like waves emitted
-          // independently by every ejecta clump.
-          const frontDistance = radius - wavefrontRadius;
-          // A multi-cycle outgoing wave packet. Several alternating crests and troughs
-          // travel outward together; the packet trails its leading edge by ~9 units.
-          const packetOffset = frontDistance + 4.6;
-          const waveEnvelope = Math.exp(-(packetOffset * packetOffset) / 22.0)
-            * THREE.MathUtils.smoothstep(radius, 1.0, 2.2);
-          const phase = frontDistance * 3.05;
+          // Retarded phase: the wavefront starts at the barycentre and moves
+          // radially outward. Multiple harmonics create a visible train of
+          // alternating crests/troughs, not a single expanding ring.
+          const phase = (radius - wavePhaseTime) * 3.15;
+          const sourceRamp = THREE.MathUtils.smoothstep(waveTime, 0.02, 0.62);
+          const nearField = THREE.MathUtils.smoothstep(radius, 0.0, 0.72);
+          const waveEnvelope = sourceRamp * nearField * Math.exp(-radius * 0.012);
           const carrier = Math.sin(phase)
             + 0.34 * Math.sin(phase * 2.0 + 0.45)
             + 0.13 * Math.sin(phase * 3.0 + 0.9);
-          // Plus and cross polarizations produce an angular quadrupole with
-          // a quarter-cycle phase offset, rather than a single smooth bulge.
+          // Plus/cross polarizations retain the binary's quadrupole signature.
           const crossPolarization = Math.sin(2 * (theta - angle));
           const polarization = quadrupole * carrier
             + crossPolarization * Math.sin(phase + Math.PI * 0.5) * 0.30;
-          const radialDecay = 1 / Math.sqrt(1 + wavefrontRadius * 0.075);
-          const waveStrain = polarization * waveEnvelope * radialDecay * waveActivity * 0.82;
+          const radialDecay = 1 / Math.sqrt(1 + radius * 0.045);
+          const waveStrain = polarization * waveEnvelope * radialDecay * waveActivity * 0.92;
           gridPositions.setY(v, gravityWellA + gravityWellB + waveStrain);
         }
         gridPositions.needsUpdate = true;
@@ -790,7 +790,9 @@ export function PhysicsScene3D({
         // rather than being thrown tens of units beyond the camera.
         const ejectaAge = THREE.MathUtils.smoothstep(p, 0.67, 0.94);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.66, 0.79);
-        const ejectaExpansion = 1;
+        // The ejecta keeps accelerating/expanding after launch instead of freezing
+        // into a static cloud as soon as the progress slider reaches the final phase.
+        const ejectaExpansion = 0.78 + 0.38 * (1 - Math.exp(-Math.max(0, t - 0.45) * 0.24));
         ejectaMaterial.opacity = ejectaStrength * 0.98;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
@@ -807,7 +809,7 @@ export function PhysicsScene3D({
             // Two long tidal arms: spiral, clumpy and concentrated near the orbital plane,
             // rather than a uniformly expanding spherical particle shell.
             const armFan = 1 + 0.18 * Math.sin(angle0 * 7 + phase) + 0.12 * Math.cos(angle0 * 13 - phase);
-            const r = age * 15.6 * clump * armFan * ejectaExpansion;
+            const r = age * 18.8 * clump * armFan * ejectaExpansion;
             const vertical = ejectaVertical[i] * (0.88 + age * 0.10) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.035;
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
@@ -816,7 +818,7 @@ export function PhysicsScene3D({
           } else if (component === 1) {
             // Shock-heated dynamical ejecta: a broad, lopsided fan with turbulent fragments.
             const bias = 1 + 0.38 * Math.cos(angle0 - 0.62) + 0.16 * Math.sin(angle0 * 3 + phase);
-            const r = age * 16.8 * clump * Math.max(0.28, bias) * ejectaExpansion;
+            const r = age * 21.5 * clump * Math.max(0.28, bias) * ejectaExpansion;
             const vertical = THREE.MathUtils.clamp(ejectaVertical[i] * (1 + asymmetry * 0.35) + Math.sin(phase + t * 1.6) * ejectaAge * 0.12, -0.96, 0.96);
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
@@ -828,7 +830,7 @@ export function PhysicsScene3D({
             const spread = 0.42 + age * 1.25;
             const polarAngle = angle0 + phase * 0.08;
             const vertical = sign * Math.min(0.995, 0.78 + age * 0.17);
-            const radial = age * 18.0 * ejectaExpansion;
+            const radial = age * 22.5 * ejectaExpansion;
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(polarAngle) * (spread + radial * planar) * (1 + 0.3 * Math.sin(t + phase));
             ejectaPositions[i * 3 + 1] = sign * radial * vertical;
@@ -861,7 +863,7 @@ export function PhysicsScene3D({
       });
       camera.fov = 54;
       camera.updateProjectionMatrix();
-      camera.position.set(0, 11.5, 29.5);
+      camera.position.set(0, 13.5, 35.5);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
       const isKilonova = variant === "kilonova";
