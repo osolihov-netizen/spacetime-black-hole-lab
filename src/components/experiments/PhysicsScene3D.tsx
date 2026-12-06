@@ -664,6 +664,53 @@ export function PhysicsScene3D({
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       ejecta.frustumCulled = false;
       scene.add(ejecta);
+
+      // Fine-grained ejecta: a second, much smaller grain population adds
+      // visible depth between the large luminous knots. It is deliberately
+      // independent of the main parcels so the blast reads as a turbulent
+      // volume rather than a handful of oversized glowing dots.
+      const microCount = isLowMemory ? 12000 : 76000;
+      const microPositions = new Float32Array(microCount * 3);
+      const microColors = new Float32Array(microCount * 3);
+      const microAngle = new Float32Array(microCount);
+      const microVertical = new Float32Array(microCount);
+      const microSpeed = new Float32Array(microCount);
+      const microDepth = new Float32Array(microCount);
+      const microBirth = new Float32Array(microCount);
+      const microPhase = new Float32Array(microCount);
+      const microClump = new Float32Array(microCount);
+      for (let i = 0; i < microCount; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const vertical = Math.random() * 2 - 1;
+        microAngle[i] = angle;
+        microVertical[i] = vertical;
+        microSpeed[i] = 0.48 + Math.pow(Math.random(), 0.72) * 1.18;
+        microDepth[i] = 0.68 + Math.random() * 0.58;
+        microBirth[i] = Math.random() * 0.34;
+        microPhase[i] = Math.random() * Math.PI * 2;
+        microClump[i] = Math.random();
+        const polar = Math.abs(vertical);
+        const color = new THREE.Color().setHSL(
+          polar > 0.72 ? 0.53 + Math.random() * 0.08 : 0.015 + Math.random() * 0.12,
+          0.72 + Math.random() * 0.22,
+          0.48 + Math.random() * 0.32
+        );
+        microColors[i * 3] = color.r;
+        microColors[i * 3 + 1] = color.g;
+        microColors[i * 3 + 2] = color.b;
+      }
+      const microGeometry = new THREE.BufferGeometry();
+      microGeometry.setAttribute("position", new THREE.BufferAttribute(microPositions, 3));
+      microGeometry.setAttribute("color", new THREE.BufferAttribute(microColors, 3));
+      const microMaterial = new THREE.PointsMaterial({
+        color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.045 : 0.062,
+        transparent: true, opacity: 0, alphaTest: 0.001, sizeAttenuation: true,
+        vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      const microEjecta = new THREE.Points(microGeometry, microMaterial);
+      microEjecta.frustumCulled = false;
+      scene.add(microEjecta);
+
       const mergerLight = point(0xb7caff, 0, 28);
       mergerLight.position.set(0, 0, 0);
       const shockShell = new THREE.Mesh(
@@ -891,6 +938,49 @@ export function PhysicsScene3D({
           }
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+        // Fine grains lag and overtake the bright knots at different speeds.
+        // Multi-frequency lateral drift and angular density modulation create
+        // torn filaments, cavities and compact clumps throughout the ejecta.
+        const microAgeClock = Math.pow(detonationProgress, 1.16);
+        microMaterial.opacity = ejectaStrength * 0.72;
+        for (let i = 0; i < microCount; i++) {
+          const bornAt = microBirth[i] * 0.82;
+          if (detonationProgress < bornAt) {
+            microPositions[i * 3] = 1000;
+            microPositions[i * 3 + 1] = 1000;
+            microPositions[i * 3 + 2] = 1000;
+            continue;
+          }
+          const age = THREE.MathUtils.clamp(
+            (detonationProgress - bornAt) / Math.max(0.001, 1 - bornAt), 0, 1
+          );
+          const angle0 = microAngle[i];
+          const vertical0 = microVertical[i];
+          const phase = microPhase[i];
+          const clumpWave = Math.sin(angle0 * 7.0 + phase * 0.8)
+            * Math.cos(vertical0 * 13.0 - phase)
+            + 0.38 * Math.sin(angle0 * 17.0 + vertical0 * 9.0);
+          const density = 0.78 + 0.22 * Math.max(0.12, microClump[i] + clumpWave * 0.24);
+          const radius = microAgeClock * age * microSpeed[i] * microDepth[i] * density * 31.0;
+          const twist = angle0 + Math.sin(phase + t * 0.42) * age * 0.26
+            + Math.sin(vertical0 * 8.0 + phase) * age * 0.12;
+          const planar = Math.sqrt(Math.max(0, 1 - vertical0 * vertical0));
+          const turbulence1 = Math.sin(phase + t * 1.7 + age * 8.0);
+          const turbulence2 = Math.cos(phase * 1.7 - t * 1.25 + age * 11.0);
+          const turbulence3 = Math.sin(angle0 * 5.0 + vertical0 * 12.0 + t * 0.7);
+          const filament = 1 + 0.22 * Math.sin(angle0 * 5.0 + phase)
+            + 0.12 * Math.cos(angle0 * 13.0 - phase * 0.7);
+          const sideways = radius * age * (turbulence1 * 0.055 + turbulence3 * 0.035);
+          microPositions[i * 3] = Math.cos(twist) * planar * radius * filament
+            - Math.sin(twist) * sideways;
+          microPositions[i * 3 + 1] = vertical0 * radius * (0.86 + asymmetry * 0.18)
+            + turbulence2 * radius * age * 0.045;
+          microPositions[i * 3 + 2] = Math.sin(twist) * planar * radius * filament
+            + Math.cos(twist) * sideways;
+        }
+        (microGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
         const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.77)
           * (1 - THREE.MathUtils.smoothstep(p, 0.88, 0.98));
         const shellRadius = 1.8 + expansionClock * 22.0;
