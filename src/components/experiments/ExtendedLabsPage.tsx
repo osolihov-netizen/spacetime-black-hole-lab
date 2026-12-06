@@ -135,7 +135,7 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
       const bh=sphere(0.9,darkMat),star=sphere(0.62,hotMat);const debris=pointCloud(low?900:2400,new THREE.PointsMaterial({color:0xffb77b,size:0.052,transparent:true,opacity:0.88,depthWrite:false}));
       moving.push((t,p)=>{const q=THREE.MathUtils.smoothstep(p,0.05,0.95);star.position.set(3.5-2.1*q,0,0);star.scale.set(1+q*0.35,1-q*0.48,1-q*0.35);for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),s=Math.max(0,u-q*.12);debris.pos[i*3]=1.1+s*5.4;debris.pos[i*3+1]=Math.sin(u*25+t*.18)*(.08+s*.38);debris.pos[i*3+2]=Math.cos(u*19+t*.13)*(.08+s*.3);}debris.geo.attributes.position.needsUpdate=true;});
     } else if (id === "reconnection") {
-      for(let k=0;k<12;k++){const side=k%2?1:-1;path(u=>new THREE.Vector3(-4+u*8,side*(0.45+0.55*Math.sin(u*Math.PI))+Math.sin(u*8+k)*.06,((k-5.5)*.12)),160);}
+      for(let k=0;k<12;k++){const side=k%2?1:-1;path(u=>new THREE.Vector3(-4+u*8,side*(0.25+1.1*Math.abs(u-.5)*2)+Math.sin(u*8+k)*.035,((k-5.5)*.12)),160);}
       const jets=pointCloud(low?420:1100,new THREE.PointsMaterial({color:0xb6e8ff,size:0.045,transparent:true,opacity:0.9,depthWrite:false}));
       moving.push(t=>{for(let i=0;i<jets.pos.length/3;i++){const u=(i/(jets.pos.length/3)+t*.14)%1;const side=i%2?1:-1;const d=Math.min(1,Math.abs(u-.5)*2);jets.pos[i*3]=(u-.5)*7;jets.pos[i*3+1]=side*(.12+d*1.4);jets.pos[i*3+2]=Math.sin(u*30+t)*.12;}jets.geo.attributes.position.needsUpdate=true;});
     } else if (id === "kelvin") {
@@ -195,9 +195,13 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
       const beam=sphere(.06,new THREE.MeshBasicMaterial({color:0xffffff}));beam.position.x=1.4;
       moving.push((t,p)=>{const glitch=THREE.MathUtils.smoothstep(p,.48,.52);const spin=t*(.42+glitch*.16);star.rotation.y=spin;marker.rotation.z=spin;beam.position.set(1.42*Math.cos(spin),0,1.42*Math.sin(spin));});
     } else if (id === "hotspots") {
-      const star=sphere(1.2,new THREE.MeshPhysicalMaterial({color:0x5e8fca,roughness:.32,metalness:.08}));
-      const spots=[sphere(.24,new THREE.MeshBasicMaterial({color:0xfff0c7})),sphere(.2,new THREE.MeshBasicMaterial({color:0xffd69a}))];
-      moving.push(t=>{star.rotation.y=t*.6;spots[0].position.set(0,1.17,0);spots[1].position.set(0,-1.17,0);spots.forEach(s=>s.rotation.y=-t*.6);});
+      const rotatingStar = new THREE.Group(); group.add(rotatingStar);
+      const starMesh = new THREE.Mesh(new THREE.SphereGeometry(1.2, low ? 40 : 72, low ? 28 : 48), new THREE.MeshPhysicalMaterial({color:0x5e8fca,roughness:.32,metalness:.08,clearcoat:.5}));
+      rotatingStar.add(starMesh);
+      const spots=[new THREE.Mesh(new THREE.SphereGeometry(.19,24,16),new THREE.MeshBasicMaterial({color:0xfff0c7})),new THREE.Mesh(new THREE.SphereGeometry(.16,24,16),new THREE.MeshBasicMaterial({color:0xffd69a}))];
+      spots[0].position.set(.55,.96,.35); spots[1].position.set(-.55,-.96,-.35);
+      spots.forEach(spot=>rotatingStar.add(spot));
+      moving.push(t=>{rotatingStar.rotation.set(.28, t*.62, .08);});
     } else if (id === "cooling") {
       const shells=[1.5,1.15,.72].map((r,i)=>sphere(r,new THREE.MeshPhysicalMaterial({color:[0x9ddcff,0x557bb8,0x23375d][i],transparent:true,opacity:.2+i*.08,roughness:.25,side:THREE.DoubleSide})));
       moving.push((t,p)=>{const heat=1-THREE.MathUtils.smoothstep(p,0,1);(shells[0].material as THREE.MeshPhysicalMaterial).emissive.setRGB(.05+.35*heat,.08+.5*heat,.12+.7*heat);});
@@ -230,7 +234,8 @@ export function ExtendedLabsPage() {
   const [intensity,setIntensity]=useState(1);
   const [progress,setProgress]=useState(.35);
   const [running,setRunning]=useState(true);
-  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>v>=1?0:Math.min(1,v+0.006)),80);return()=>window.clearInterval(id);},[running]);
+  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>Math.min(1,v+0.003)),80);return()=>window.clearInterval(id);},[running]);
+  useEffect(()=>{if(progress>=1)setRunning(false);},[progress]);
   const lab=useMemo(()=>LABS.find(x=>x.id===selected)??LABS[0],[selected]);
   const entries=LABS.filter(x=>x.group===group);
   return <div className="space-y-6 p-4 sm:p-8 lg:p-10">
@@ -244,7 +249,7 @@ export function ExtendedLabsPage() {
         <Panel title={lab.title}>
           <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{lab.summary}</p>
           <Scene key={lab.id} lab={lab} intensity={intensity} progress={progress} running={running}/>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><button type="button" onClick={()=>setRunning(v=>!v)} className="rounded-md border border-primary/30 px-3 py-2 text-xs text-primary hover:bg-primary/10">{running?"Пауза":"Продолжить"}</button><button type="button" onClick={()=>{setProgress(0);setIntensity(1);setRunning(false);}} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сбросить</button></div><span className="font-mono text-xs text-muted-foreground">Время модели: {(progress*100).toFixed(0)}%</span></div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><button type="button" onClick={()=>{if(progress>=1)setProgress(0);setRunning(v=>!v);}} className="rounded-md border border-primary/30 px-3 py-2 text-xs text-primary hover:bg-primary/10">{running?"Пауза":"Продолжить"}</button><button type="button" onClick={()=>{setProgress(0);setIntensity(1);setRunning(false);}} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сбросить</button></div><span className="font-mono text-xs text-muted-foreground">Время модели: {(progress*100).toFixed(0)}%</span></div>
         </Panel>
         <Panel title="Параметры эксперимента"><div className="space-y-5"><SliderField id="extended-intensity" label="Интенсивность визуального эффекта" value={intensity} min={.3} max={2.5} step={.05} displayValue={intensity.toFixed(2)+"×"} onChange={setIntensity}/><SliderField id="extended-progress" label="Стадия процесса" value={progress} min={0} max={1} step={.01} displayValue={(progress*100).toFixed(0)+"%"} onChange={setProgress}/></div></Panel>
         <div className="grid gap-3 sm:grid-cols-2"><ValueCard label="Направление" value={group} note="Раздел лаборатории."/><ValueCard label="Положение процесса" value={(progress*100).toFixed(0)} unit="%" note="Условная стадия визуальной модели."/></div>
