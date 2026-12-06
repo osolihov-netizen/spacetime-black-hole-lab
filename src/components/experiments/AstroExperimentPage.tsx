@@ -3,6 +3,7 @@ import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { FormulaPanel, RunControls, SliderField, ValueCard, VisualizationPanel } from "@/components/lab/ExperimentUI";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { PhysicsScene3D, type PhysicsSceneVariant } from "@/components/experiments/PhysicsScene3D";
+import { SpaghettificationScene3D } from "@/components/experiments/SpaghettificationScene3D";
 
 const LABS = {
   pulsar: {
@@ -88,9 +89,9 @@ const LABS = {
   },
   spaghettification: {
     index: "19", title: "Спагеттификация", kicker: "Приливное разрушение у чёрной дыры",
-    description: "Наблюдайте, как неоднородное гравитационное поле растягивает объект вдоль направления к чёрной дыре, сжимает его поперёк и вытягивает вещество в длинный поток.",
+    description: "Звезда из 1800 частиц падает на чёрную дыру. Приливные силы считаются по закону тяготения, а не рисуются вручную: когда они превышают собственное притяжение звезды, она вытягивается в длинный поток. Сцену можно вращать мышью.",
     variant: "spaghettification", sceneTitle: "Приливное растяжение и поток вещества",
-    footer: "Это учебная визуализация приливной деформации. Реальная форма зависит от массы и вращения чёрной дыры, структуры объекта и траектории падения.",
+    footer: "Это упрощённая ньютоновская модель частиц с масштабированным отношением масс (реальное порядка миллиона к одному не помещается в кадр). Гидродинамика, давление газа и релятивистские эффекты не рассчитываются.",
     formula: "Δa ≈ 2GML/r³",
     formulaText: "Разность ускорений Δa между ближней и дальней сторонами объекта растёт при уменьшении расстояния r; L — размер объекта.",
     guide: "Почему объект вытягивается?", observe: "Ближняя к чёрной дыре сторона испытывает более сильное ускорение, чем дальняя. Объект растягивается вдоль радиального направления и сжимается поперёк.", mechanism: "Градиент гравитационного поля создаёт приливные силы. При достаточно сильной разности ускорений собственная прочность объекта уже не может удерживать его целым.", limits: "Не рассчитывается полная гидродинамика разрушения; форма потока показана качественно."
@@ -235,7 +236,7 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
     spectroscopy: { intensity: "Температура звезды", parameter: "Лучевая скорость", hint: "Меняет цветовую температуру и смещение спектральных линий.", metric: "Скорость" },
     fusion: { intensity: "Темп реакций", parameter: "Плотность ядра", hint: "Меняет интенсивность свечения ядра и плотность визуализируемых частиц.", metric: "Плотность ядра" },
     kilonova: { intensity: "Темп орбитального сближения", parameter: "Асимметрия выброса", hint: "Меняет скорость сближения и степень направленности выброса вещества после слияния.", metric: "Асимметрия выброса" },
-    spaghettification: { intensity: "Приливная сила", parameter: "Размер объекта", hint: "Меняет силу растяжения и начальный масштаб падающего объекта.", metric: "Размер объекта" }
+    spaghettification: { intensity: "Глубина сближения β", parameter: "Масса чёрной дыры", hint: "Масса дыры в масштабной модели: от 60 до 460 масс звезды. Чем она больше, тем дальше от дыры начинается разрушение.", metric: "Масса чёрной дыры" }
   };
   const controls = controlLabels[experiment];
   const phaseGuide = getScenePhaseGuide(experiment, progress);
@@ -279,7 +280,11 @@ export function AstroExperimentPage({ experiment }: { experiment: AstroExperimen
           <RunControls running={running} onToggle={toggle} onReset={reset} />
         </div>
         <VisualizationPanel title={lab.sceneTitle} footer={lab.footer}>
-          <PhysicsScene3D key={sceneKey} variant={lab.variant} height={520} intensity={intensity} progress={progress} running={running} eccentricity={parameter * 0.8} beta={parameter * 0.995} orbitalMassRatio={0.1 + parameter * 0.8} />
+          {experiment === "spaghettification" ? (
+            <SpaghettificationScene3D key={sceneKey} height={520} progress={progress} running={running} beta={Math.max(0.4, intensity)} massRatio={60 + parameter * 400} horizonFraction={0.06 + parameter * 0.14} />
+          ) : (
+            <PhysicsScene3D key={sceneKey} variant={lab.variant} height={520} intensity={intensity} progress={progress} running={running} eccentricity={parameter * 0.8} beta={parameter * 0.995} orbitalMassRatio={0.1 + parameter * 0.8} />
+          )}
           {phaseGuide && (
             <div className="mt-4 rounded-lg border border-cyan-300/15 bg-[#07121f]/90 p-4">
               <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-200/75">{phaseGuide.stage}</div>
