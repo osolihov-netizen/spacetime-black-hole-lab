@@ -184,7 +184,6 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       raf = 0;
       if (document.hidden) return;
       const dt = Math.min((now - last) / 1000, 0.05);
-      last = now;
       const p = simStore.get();
       if (p.paused && !dirty) return;
       if (now - lastRender < (isLowMemory ? 1000 / 30 : 1000 / 60)) {
@@ -192,6 +191,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
         return;
       }
       lastRender = now;
+      last = now;
       if (!p.paused) {
         realT += dt;
         simClock.t += dt * p.speed * SIM_RATE;
