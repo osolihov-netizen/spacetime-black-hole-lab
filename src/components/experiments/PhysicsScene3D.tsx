@@ -389,6 +389,7 @@ export function PhysicsScene3D({
           points.push(new THREE.Vector3(rx * fraction, 0, rz * fraction));
         }
         const line = makeLine(points, color, opacity);
+        line.visible = false;
         scene.add(line);
         return line;
       };
@@ -548,9 +549,11 @@ export function PhysicsScene3D({
       const spacetimeGrid = new THREE.PlaneGeometry(18, 18, 112, 112);
       spacetimeGrid.rotateX(-Math.PI / 2);
       const gridBase = new Float32Array(spacetimeGrid.attributes.position.array as ArrayLike<number>);
-      const gridMaterial = new THREE.MeshBasicMaterial({
-        color: 0x76baff, wireframe: true, transparent: true, opacity: 0.2,
-        depthWrite: false, blending: THREE.AdditiveBlending,
+      const gridMaterial = new THREE.ShaderMaterial({
+        uniforms: { uOpacity: { value: 0 }, uWaveRadius: { value: 0 }, uWavePhase: { value: 0 } },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+        vertexShader: "varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+        fragmentShader: "uniform float uOpacity; uniform float uWaveRadius; uniform float uWavePhase; varying vec3 vPos; void main(){ float d=length(vPos.xz)-uWaveRadius; float envelope=exp(-(d*d)/1.15); float theta=atan(vPos.z,vPos.x); float quadrupole=abs(cos(2.0*theta-uWavePhase)); float carrier=0.5+0.5*sin(d*4.7); float alpha=envelope*quadrupole*uOpacity*(0.20+0.28*carrier); vec3 col=mix(vec3(0.12,0.30,0.72),vec3(0.38,0.68,1.0),carrier); gl_FragColor=vec4(col,alpha); }"
       });
       const gridWave = new THREE.Mesh(spacetimeGrid, gridMaterial);
       gridWave.position.y = -0.78;
@@ -635,6 +638,7 @@ export function PhysicsScene3D({
       shockShell.visible = false;
       const shockRing = ring(1, 0.055, 0xffc7a2, 0);
       shockRing.rotation.x = Math.PI / 2;
+      shockRing.visible = false;
       const flareCore = new THREE.Mesh(
         new THREE.SphereGeometry(0.9, isLowMemory ? 40 : 88, isLowMemory ? 28 : 56),
         new THREE.MeshBasicMaterial({ color: 0xffe9ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -706,26 +710,31 @@ export function PhysicsScene3D({
 
         // A finite wave packet moves outward through the spacetime grid.
         // The grid is the medium being distorted; no solid rings or orbiting waves.
-        const waveAge = THREE.MathUtils.clamp((p - 0.04) / 0.96, 0, 1);
-        const waveRadius = 0.28 + waveAge * 12.8;
-        const wavePhase = angle * 2;
+        // The GW packet is emitted at coalescence, not during the whole inspiral.
+        // Its position is driven by the event timeline; its phase is frozen to
+        // the merger orientation, so a paused scene cannot keep oscillating.
+        const waveAge = THREE.MathUtils.clamp((p - 0.79) / 0.21, 0, 1);
+        const waveRadius = 0.22 + waveAge * 13.0;
+        const wavePhase = p * Math.PI * 10.4;
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
         for (let v = 0; v < gridPositions.count; v++) {
-          const x = gridBase[v * 3], z = gridBase[v * 3 + 1];
+          const x = gridBase[v * 3], z = gridBase[v * 3 + 2];
           const radius = Math.sqrt(x * x + z * z);
           const distance = radius - waveRadius;
-          // A finite outgoing strain packet: several weak crests, quadrupolar
-          // stretching, then a flat grid again after the packet has passed.
-          const envelope = Math.exp(-(distance * distance) / 1.35);
-          const carrier = Math.sin(distance * 4.7) + 0.28 * Math.sin(distance * 9.4 + 0.7);
+          // A short quadrupolar strain packet travels outward after merger.
+          // Displacement is normal to the fabric (local Y), not sideways.
+          const envelope = Math.exp(-(distance * distance) / 1.15);
+          const carrier = Math.sin(distance * 4.7) + 0.22 * Math.sin(distance * 9.4 + 0.7);
           const theta = Math.atan2(z, x);
           const quadrupole = Math.cos(2 * theta - wavePhase);
-          const strain = envelope * carrier * quadrupole * 0.31;
-          gridPositions.setZ(v, strain);
+          const strain = envelope * carrier * quadrupole * 0.13;
+          gridPositions.setY(v, strain);
         }
         gridPositions.needsUpdate = true;
         spacetimeGrid.computeVertexNormals();
-        gridMaterial.opacity = p > 0.03 && waveRadius < 13.0 ? 0.15 : 0.025;
+        gridMaterial.uniforms.uWaveRadius.value = waveRadius;
+        gridMaterial.uniforms.uWavePhase.value = wavePhase;
+        gridMaterial.uniforms.uOpacity.value = p > 0.79 && p < 0.995 && waveRadius < 12.5 ? 0.72 : 0;
 
         const ejectaAge = Math.max(0, p - 0.73);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
@@ -738,8 +747,9 @@ export function PhysicsScene3D({
           const age = ejectaAge * ejectaSpeeds[i] * (component === 2 ? 5.8 : component === 0 ? 4.5 : 4.9);
           const flutter = 0.84 + 0.16 * Math.sin(t * (2.1 + component * 0.7) + phase);
           const clump = 1 + 0.22 * Math.sin(angle0 * 5.0 + phase * 0.7) + 0.12 * Math.sin(angle0 * 11.0 - phase * 0.4);
-          const twist = (component === 0 ? 0.72 : component === 1 ? 0.28 : 0.10) * Math.sqrt(Math.max(0, ejectaAge));
-          const angle = angle0 + twist * Math.sin(phase + t * 0.55);
+          const twist = (component === 0 ? 1.35 : component === 1 ? 0.42 : 0.10) * Math.sqrt(Math.max(0, ejectaAge));
+          const armDirection = ejectaArm[i] === 0 ? 1 : -1;
+          const angle = angle0 + armDirection * twist * (0.45 + ejectaAge * 2.1) + 0.10 * Math.sin(phase + t * 0.22);
           if (component === 0) {
             // Two long tidal arms: spiral, clumpy and concentrated near the orbital plane,
             // rather than a uniformly expanding spherical particle shell.
@@ -771,19 +781,19 @@ export function PhysicsScene3D({
         shockShell.visible = false;
         (shockShell.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
         (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0;
-        shockRing.scale.setScalar(0.45 + flare * 1.15);
-        (shockRing.material as THREE.MeshBasicMaterial).opacity = flare * 0.055;
+        shockRing.visible = false;
+        (shockRing.material as THREE.MeshBasicMaterial).opacity = 0;
         flareCore.scale.setScalar(0.12 + flare * 0.62);
-        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.42;
+        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.72;
         kilonovaFlash.position.set(0, 0.06, 0);
-        kilonovaFlash.scale.setScalar(2.4 + flare * 10.5);
-        kilonovaFlash.material.opacity = flare * 0.88;
+        kilonovaFlash.scale.setScalar(2.4 + flare * 14.0);
+        kilonovaFlash.material.opacity = flare * 0.98;
         remnant.scale.setScalar(0.001 + remnantPhase * 1.08);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
         accretionDisk.material.opacity = THREE.MathUtils.smoothstep(p, 0.75, 0.92) * 0.2;
         accretionDisk.scale.setScalar(0.55 + remnantPhase * 0.8);
-        mergerLight.intensity = 38 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
+        mergerLight.intensity = 62 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
       });
       camera.position.set(0, 5.4, 12.6);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
