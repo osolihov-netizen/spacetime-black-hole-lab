@@ -109,6 +109,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     let azimuth = 0.9;
     let realT = 0;
     let last = performance.now();
+    let lastRender = 0;
     let frameAcc = 0, frameCount = 0;
     const size = new THREE.Vector2();
 
@@ -186,6 +187,11 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       last = now;
       const p = simStore.get();
       if (p.paused && !dirty) return;
+      if (now - lastRender < (isLowMemory ? 1000 / 30 : 1000 / 60)) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      lastRender = now;
       if (!p.paused) {
         realT += dt;
         simClock.t += dt * p.speed * SIM_RATE;
