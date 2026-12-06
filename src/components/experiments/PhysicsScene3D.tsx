@@ -1747,25 +1747,137 @@ export function PhysicsScene3D({
       const starRadius = 0.46;
       const starGeometry = new THREE.SphereGeometry(starRadius, isLowMemory ? 48 : 112, isLowMemory ? 32 : 72);
       const starBase = (starGeometry.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
-      const starMaterial = new THREE.MeshPhysicalMaterial({ color: 0xffd7a5, roughness: 0.38, metalness: 0.01, emissive: 0xff7b32, emissiveIntensity: 1.15, map: plasmaTexture, transparent: true, depthWrite: true });
+      // A self-luminous plasma photosphere: no specular highlights or clearcoat,
+      // which were making the disrupted star read like a polished rubber ball.
+      const starMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uOpacity: { value: 1 },
+        },
+        transparent: true,
+        depthWrite: true,
+        toneMapped: false,
+        vertexShader: `
+          varying vec3 vLocal;
+          varying vec3 vNormalView;
+          varying vec3 vView;
+          varying vec2 vUv;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vLocal = position;
+            vNormalView = normalize(normalMatrix * normal);
+            vView = normalize(-mv.xyz);
+            vUv = uv;
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uOpacity;
+          varying vec3 vLocal;
+          varying vec3 vNormalView;
+          varying vec3 vView;
+          varying vec2 vUv;
+          float hash31(vec3 p) {
+            p = fract(p * 0.1031);
+            p += dot(p, p.yzx + 33.33);
+            return fract((p.x + p.y) * p.z);
+          }
+          float noise3(vec3 p) {
+            vec3 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(mix(hash31(i), hash31(i+vec3(1,0,0)), f.x),
+                  mix(hash31(i+vec3(0,1,0)), hash31(i+vec3(1,1,0)), f.x), f.y),
+              mix(mix(hash31(i+vec3(0,0,1)), hash31(i+vec3(1,0,1)), f.x),
+                  mix(hash31(i+vec3(0,1,1)), hash31(i+vec3(1,1,1)), f.x), f.y), f.z);
+          }
+          void main() {
+            vec3 n = normalize(vNormalView);
+            float facing = max(dot(n, normalize(vView)), 0.0);
+            vec3 p = normalize(vLocal) * 4.2;
+            p += vec3(uTime * 0.035, -uTime * 0.018, uTime * 0.027);
+            float broad = noise3(p * 1.7);
+            float cells = noise3(p * 5.5 + broad * 1.8);
+            float granules = noise3(p * 18.0 + uTime * 0.012);
+            float filaments = noise3(p * vec3(34.0, 13.0, 29.0) + vec3(0.0, uTime * 0.08, 0.0));
+            float heat = broad * 0.22 + cells * 0.34 + granules * 0.29 + filaments * 0.15;
+            heat = smoothstep(0.27, 0.78, heat);
+            vec3 deep = vec3(0.24, 0.018, 0.004);
+            vec3 orange = vec3(1.0, 0.105, 0.012);
+            vec3 gold = vec3(1.0, 0.48, 0.075);
+            vec3 whiteHot = vec3(1.0, 0.86, 0.56);
+            vec3 color = mix(deep, orange, smoothstep(0.02, 0.62, heat));
+            color = mix(color, gold, smoothstep(0.48, 0.86, heat) * 0.82);
+            color = mix(color, whiteHot, smoothstep(0.84, 0.99, heat) * 0.52);
+            float limb = 0.20 + 0.80 * pow(facing, 0.48);
+            float edge = pow(1.0 - facing, 2.2);
+            color *= limb;
+            color += vec3(1.0, 0.22, 0.035) * edge * 0.32;
+            float alpha = uOpacity * (0.88 + 0.12 * heat);
+            gl_FragColor = vec4(color * (1.15 + heat * 1.25), alpha);
+          }
+        `,
+      });
       const star = new THREE.Mesh(starGeometry, starMaterial);
       scene.add(star);
-      const starHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0xffb36d, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false }));
-      starHalo.scale.set(1.8, 1.8, 1);
+      const starHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0xff8a3d, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false }));
+      starHalo.scale.set(1.32, 1.32, 1);
       star.add(starHalo);
 
       // Dynamic curved centreline and a cloud of parcels around it: no straight
       // line through the hole and no particles passing through the event horizon.
-      const segments = isLowMemory ? 96 : 220;
-      const linePositions = new Float32Array(segments * 3);
-      const lineGeometry = new THREE.BufferGeometry();
-      lineGeometry.setAttribute("position", new THREE.BufferAttribute(linePositions, 3));
-      const filament = new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0xffb66d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const segments = isLowMemory ? 112 : 256;
+      const tubeRadial = 10;
+      const tubePositions = new Float32Array((segments + 1) * (tubeRadial + 1) * 3);
+      const tubeUvs = new Float32Array((segments + 1) * (tubeRadial + 1) * 2);
+      const tubeIndices: number[] = [];
+      for (let i = 0; i <= segments; i++) {
+        for (let j = 0; j <= tubeRadial; j++) {
+          const v = i * (tubeRadial + 1) + j;
+          tubeUvs[v * 2] = i / segments;
+          tubeUvs[v * 2 + 1] = j / tubeRadial;
+          if (i < segments && j < tubeRadial) {
+            const a = v, b = v + tubeRadial + 1;
+            tubeIndices.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+      }
+      const tubeGeometry = new THREE.BufferGeometry();
+      tubeGeometry.setAttribute("position", new THREE.BufferAttribute(tubePositions, 3));
+      tubeGeometry.setAttribute("uv", new THREE.BufferAttribute(tubeUvs, 2));
+      tubeGeometry.setIndex(tubeIndices);
+      const filamentMaterial = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uHeat: { value: 0 } },
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, toneMapped: false,
+        vertexShader: `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uOpacity;
+          uniform float uHeat;
+          varying vec2 vUv;
+          void main() {
+            float around = abs(vUv.y - 0.5) * 2.0;
+            float edge = 1.0 - smoothstep(0.68, 1.0, around);
+            float turbulence = 0.5 + 0.5 * sin(vUv.x * 116.0 - uTime * 1.7 + sin(vUv.y * 31.0 + uTime) * 2.2);
+            float knots = 0.5 + 0.5 * sin(vUv.x * 43.0 + sin(vUv.x * 91.0 - uTime * 0.7) * 2.5);
+            vec3 darkGas = vec3(0.32, 0.018, 0.004);
+            vec3 hotGas = vec3(1.0, 0.16, 0.025);
+            vec3 core = vec3(1.0, 0.78, 0.39);
+            vec3 color = mix(darkGas, hotGas, 0.36 + turbulence * 0.48);
+            color = mix(color, core, pow(1.0 - around, 5.0) * (0.48 + 0.42 * knots));
+            float alpha = edge * uOpacity * (0.36 + 0.5 * turbulence) * (0.68 + 0.32 * knots);
+            gl_FragColor = vec4(color * (1.15 + uHeat * 0.4), alpha);
+          }
+        `,
+      });
+      const filament = new THREE.Mesh(tubeGeometry, filamentMaterial);
       filament.frustumCulled = false;
       scene.add(filament);
-      const coreLine = new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0xfff0c9, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-      coreLine.frustumCulled = false;
-      scene.add(coreLine);
 
       // Dense micro-particle field. The count is deliberately capped for browser safety;
       // sub-pixel points plus shader-driven gas provide the visual density of a continuum.
@@ -1851,22 +1963,40 @@ export function PhysicsScene3D({
         attr.needsUpdate = true;
         starGeometry.computeVertexNormals();
         starGeometry.computeBoundingSphere();
-        starMaterial.opacity = 1 - THREE.MathUtils.smoothstep(p, 0.78, 0.99) * 0.96;
-        starMaterial.emissiveIntensity = 1.1 + stretch * 1.25;
-        starHalo.scale.setScalar(1.8 + stretch * 0.35);
-        starHalo.material.opacity = 0.76 + stretch * 0.16;
+        starMaterial.uniforms.uOpacity.value = 1 - THREE.MathUtils.smoothstep(p, 0.78, 0.99) * 0.96;
+        starMaterial.uniforms.uTime.value = t;
+        starHalo.scale.setScalar(1.32 + stretch * 0.12);
+        starHalo.material.opacity = 0.18 + stretch * 0.08;
 
         hole.rotation.y = t * 0.01;
         (diskMaterial.uniforms.uTime as THREE.IUniform<number>).value = t;
         disk.scale.setScalar(0.001 + diskGrowth);
 
-        for (let i = 0; i < segments; i++) {
-          const q = streamPoint(i / (segments - 1), p);
-          linePositions[i * 3] = q.x; linePositions[i * 3 + 1] = q.y; linePositions[i * 3 + 2] = q.z;
+        const centres: THREE.Vector3[] = [];
+        for (let i = 0; i <= segments; i++) centres.push(streamPoint(i / segments, p));
+        for (let i = 0; i <= segments; i++) {
+          const u = i / segments;
+          const tangent = centres[Math.min(segments, i + 1)]!.clone().sub(centres[Math.max(0, i - 1)]!).normalize();
+          let normal = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 0, 1)).normalize();
+          if (normal.lengthSq() < 0.001) normal = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+          const binormal = new THREE.Vector3().crossVectors(tangent, normal).normalize();
+          const width = (0.012 + 0.082 * Math.pow(Math.sin(Math.PI * u), 0.72) * (0.34 + wrap))
+            * (1 - diskGrowth * 0.28);
+          for (let j = 0; j <= tubeRadial; j++) {
+            const a = j / tubeRadial * Math.PI * 2;
+            const offset = normal.clone().multiplyScalar(Math.cos(a) * width)
+              .add(binormal.clone().multiplyScalar(Math.sin(a) * width * 0.78));
+            const v = (i * (tubeRadial + 1) + j) * 3;
+            tubePositions[v] = centres[i]!.x + offset.x;
+            tubePositions[v + 1] = centres[i]!.y + offset.y;
+            tubePositions[v + 2] = centres[i]!.z + offset.z;
+          }
         }
-        lineGeometry.attributes.position.needsUpdate = true;
-        (filament.material as THREE.LineBasicMaterial).opacity = (0.08 + wrap * 0.72) * (1 - diskGrowth * 0.22);
-        (coreLine.material as THREE.LineBasicMaterial).opacity = (0.12 + wrap * 0.82) * (1 - diskGrowth * 0.35);
+        tubeGeometry.attributes.position.needsUpdate = true;
+        tubeGeometry.computeVertexNormals();
+        filamentMaterial.uniforms.uTime.value = t;
+        filamentMaterial.uniforms.uOpacity.value = (0.48 + wrap * 0.48) * (1 - diskGrowth * 0.22);
+        filamentMaterial.uniforms.uHeat.value = stretch;
 
         for (let i = 0; i < debrisCount; i++) {
           const u = (debrisPhase[i]! + t * 0.018) % 1;
