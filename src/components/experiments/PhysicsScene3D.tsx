@@ -543,20 +543,44 @@ export function PhysicsScene3D({
         return line;
       });
 
-      // Gravitational waves are shown as a distortion travelling through
-      // spacetime itself, not as glowing circular line-rings. A fine 3D grid
-      // is displaced by a short outgoing wave packet centred on the binary.
-      const spacetimeGrid = new THREE.PlaneGeometry(18, 18, 112, 112);
-      spacetimeGrid.rotateX(-Math.PI / 2);
-      const gridBase = new Float32Array(spacetimeGrid.attributes.position.array as ArrayLike<number>);
-      const gridMaterial = new THREE.ShaderMaterial({
-        uniforms: { uOpacity: { value: 0 }, uWaveRadius: { value: 0 }, uWavePhase: { value: 0 } },
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-        vertexShader: "varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-        fragmentShader: "uniform float uOpacity; uniform float uWaveRadius; uniform float uWavePhase; varying vec3 vPos; void main(){ float d=length(vPos.xz)-uWaveRadius; float envelope=exp(-(d*d)/1.15); float theta=atan(vPos.z,vPos.x); float quadrupole=abs(cos(2.0*theta-uWavePhase)); float carrier=0.5+0.5*sin(d*4.7); float alpha=envelope*quadrupole*uOpacity*(0.20+0.28*carrier); vec3 col=mix(vec3(0.12,0.30,0.72),vec3(0.38,0.68,1.0),carrier); gl_FragColor=vec4(col,alpha); }"
+      // A real, fine spacetime fabric lies beneath the binary. Its two
+      // perpendicular families of grid lines are displaced vertically by the
+      // passing quadrupolar wave; this is the fabric moving, not a ring drawn
+      // around the stars.
+      const gridDivisions = isLowMemory ? 18 : 28;
+      const gridSteps = isLowMemory ? 54 : 90;
+      const gridHalfSize = 9;
+      const gridVertexCount = (gridDivisions + 1) * gridSteps * 4;
+      const gridPositionsArray = new Float32Array(gridVertexCount * 3);
+      const gridBaseX = new Float32Array(gridVertexCount);
+      const gridBaseZ = new Float32Array(gridVertexCount);
+      let gridCursor = 0;
+      const addGridVertex = (x: number, z: number) => {
+        gridBaseX[gridCursor] = x;
+        gridBaseZ[gridCursor] = z;
+        gridPositionsArray[gridCursor * 3] = x;
+        gridPositionsArray[gridCursor * 3 + 1] = 0;
+        gridPositionsArray[gridCursor * 3 + 2] = z;
+        gridCursor++;
+      };
+      for (let line = 0; line <= gridDivisions; line++) {
+        const fixed = -gridHalfSize + (2 * gridHalfSize * line) / gridDivisions;
+        for (let step = 0; step < gridSteps; step++) {
+          const a = -gridHalfSize + (2 * gridHalfSize * step) / gridSteps;
+          const b = -gridHalfSize + (2 * gridHalfSize * (step + 1)) / gridSteps;
+          addGridVertex(a, fixed); addGridVertex(b, fixed);
+          addGridVertex(fixed, a); addGridVertex(fixed, b);
+        }
+      }
+      const spacetimeGrid = new THREE.BufferGeometry();
+      spacetimeGrid.setAttribute("position", new THREE.BufferAttribute(gridPositionsArray, 3));
+      const gridMaterial = new THREE.LineBasicMaterial({
+        color: 0x73bdff, transparent: true, opacity: 0.48,
+        blending: THREE.AdditiveBlending, depthWrite: false,
       });
-      const gridWave = new THREE.Mesh(spacetimeGrid, gridMaterial);
-      gridWave.position.y = -0.78;
+      const gridWave = new THREE.LineSegments(spacetimeGrid, gridMaterial);
+      gridWave.position.y = -0.82;
+      gridWave.renderOrder = 1;
       scene.add(gridWave);
 
       // Tidal bridge particles are pulled between the stars before contact.
@@ -708,33 +732,30 @@ export function PhysicsScene3D({
         }
         (bridgeGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-        // A finite wave packet moves outward through the spacetime grid.
-        // The grid is the medium being distorted; no solid rings or orbiting waves.
-        // The GW packet is emitted at coalescence, not during the whole inspiral.
-        // Its position is driven by the event timeline; its phase is frozen to
-        // the merger orientation, so a paused scene cannot keep oscillating.
-        const waveAge = THREE.MathUtils.clamp((p - 0.79) / 0.21, 0, 1);
-        const waveRadius = 0.22 + waveAge * 13.0;
-        const wavePhase = p * Math.PI * 10.4;
+        // Gravitational radiation is produced throughout the inspiral and
+        // becomes strongest near coalescence. A travelling quadrupolar wave
+        // moves out through the grid; the deformation weakens with distance.
+        const waveProgress = THREE.MathUtils.smoothstep(p, 0.025, 0.98);
+        const waveRadius = waveProgress * 11.7;
+        const wavePhase = Math.min(p, 0.82) * Math.PI * 13.2;
+        const waveStrength = THREE.MathUtils.smoothstep(p, 0.04, 0.72);
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
-        for (let v = 0; v < gridPositions.count; v++) {
-          const x = gridBase[v * 3], z = gridBase[v * 3 + 2];
+        for (let v = 0; v < gridVertexCount; v++) {
+          const x = gridBaseX[v], z = gridBaseZ[v];
           const radius = Math.sqrt(x * x + z * z);
           const distance = radius - waveRadius;
-          // A short quadrupolar strain packet travels outward after merger.
-          // Displacement is normal to the fabric (local Y), not sideways.
-          const envelope = Math.exp(-(distance * distance) / 1.15);
-          const carrier = Math.sin(distance * 4.7) + 0.22 * Math.sin(distance * 9.4 + 0.7);
           const theta = Math.atan2(z, x);
           const quadrupole = Math.cos(2 * theta - wavePhase);
-          const strain = envelope * carrier * quadrupole * 0.13;
+          // The leading edge advances radially; several crests remain behind it
+          // as a weakening, physically legible deformation of the fabric.
+          const passedFront = THREE.MathUtils.smoothstep(waveRadius + 0.85 - radius, 0, 1.35);
+          const radialDecay = 1 / Math.sqrt(1 + radius * 0.24);
+          const carrier = Math.sin(distance * 5.1) + 0.18 * Math.sin(distance * 10.2 + 0.6);
+          const strain = passedFront * radialDecay * carrier * quadrupole * waveStrength * 0.42;
           gridPositions.setY(v, strain);
         }
         gridPositions.needsUpdate = true;
-        spacetimeGrid.computeVertexNormals();
-        gridMaterial.uniforms.uWaveRadius.value = waveRadius;
-        gridMaterial.uniforms.uWavePhase.value = wavePhase;
-        gridMaterial.uniforms.uOpacity.value = p > 0.79 && p < 0.995 && waveRadius < 12.5 ? 0.72 : 0;
+        gridMaterial.opacity = 0.34 + waveStrength * 0.2;
 
         const ejectaAge = Math.max(0, p - 0.73);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
