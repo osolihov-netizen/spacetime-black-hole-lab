@@ -152,16 +152,20 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
       const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-5,0,2.1),new THREE.Vector3(-2.5,0,2.7),new THREE.Vector3(-0.9,0,1.1),new THREE.Vector3(0.1,0,-0.85),new THREE.Vector3(2.3,0,-2.5),new THREE.Vector3(5,0,-2.9)]);
       line(curve.getPoints(220),new THREE.LineBasicMaterial({color:0xffd18a,transparent:true,opacity:0.65}));
       const craft=sphere(0.085,new THREE.MeshBasicMaterial({color:0xffffff}));
-      moving.push(t=>craft.position.copy(curve.getPoint((t*0.075)%1)));
+      moving.push((_t,p)=>craft.position.copy(curve.getPoint(THREE.MathUtils.smoothstep(p,0,1))));
     } else if (id === "roche") {
       const a=sphere(0.78,hotMat),b=sphere(0.55); ring(2.0,0.012,0x668bb5,0.22);
-      const lobeA=new THREE.Mesh(new THREE.SphereGeometry(1.42,48,32),new THREE.MeshBasicMaterial({color:0x7fc9ff,wireframe:true,transparent:true,opacity:0.16}));lobeA.scale.set(1.2,0.72,0.72);group.add(lobeA);
-      const lobeB=lobeA.clone();lobeB.scale.set(0.88,0.58,0.58);group.add(lobeB);
+      const rocheGeometry=(stretch:number)=>{const g=new THREE.SphereGeometry(1,72,48);const pos=g.attributes.position as THREE.BufferAttribute;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),toward=(x+1)*.5;const lobe=1+stretch*toward;pos.setXYZ(i,x*1.22*lobe,y*.78*(1-.08*toward),z*.78*(1-.08*toward));}g.computeVertexNormals();return g;};
+      const lobeA=new THREE.Mesh(rocheGeometry(.18),new THREE.MeshPhysicalMaterial({color:0x7fc9ff,transparent:true,opacity:.12,roughness:.7,metalness:0,side:THREE.DoubleSide,depthWrite:false}));group.add(lobeA);
+      const lobeB=new THREE.Mesh(rocheGeometry(-.18),new THREE.MeshPhysicalMaterial({color:0xffc18b,transparent:true,opacity:.12,roughness:.7,metalness:0,side:THREE.DoubleSide,depthWrite:false}));lobeB.rotation.y=Math.PI;group.add(lobeB);
       const stream=pointCloud(low?240:650,new THREE.PointsMaterial({color:0xffc28b,size:0.045,transparent:true,opacity:0.85,depthWrite:false}));
       moving.push(t=>{const q=t*0.34;a.position.set(-1.35*Math.cos(q),0,-1.35*Math.sin(q));b.position.set(1.35*Math.cos(q),0,1.35*Math.sin(q));lobeA.position.copy(a.position);lobeB.position.copy(b.position);for(let i=0;i<stream.pos.length/3;i++){const u=(i/(stream.pos.length/3)+t*.08)%1;stream.pos[i*3]=-0.65+u*1.3;stream.pos[i*3+1]=0.08*Math.sin(u*18+t);stream.pos[i*3+2]=0.08*Math.cos(u*14+t)*Math.sin(Math.PI*u);}stream.geo.attributes.position.needsUpdate=true;});
     } else if (id === "tidal") {
-      const bh=sphere(0.9,darkMat),star=sphere(0.62,hotMat);const debris=pointCloud(low?900:2400,new THREE.PointsMaterial({color:0xffb77b,size:0.052,transparent:true,opacity:0.88,depthWrite:false}));
-      moving.push((t,p)=>{const q=THREE.MathUtils.smoothstep(p,0.05,0.95);star.position.set(3.5-2.1*q,0,0);star.scale.set(1+q*0.35,1-q*0.48,1-q*0.35);for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),s=Math.max(0,u-q*.12);debris.pos[i*3]=1.1+s*5.4;debris.pos[i*3+1]=Math.sin(u*25+t*.18)*(.08+s*.38);debris.pos[i*3+2]=Math.cos(u*19+t*.13)*(.08+s*.3);}debris.geo.attributes.position.needsUpdate=true;});
+      const bh=sphere(.78,darkMat),star=sphere(.62,hotMat);
+      const disk=ring(1.15,.075,0xff9b62,.58);disk.scale.set(1.45,.42,1.45);
+      const innerDisk=ring(1.38,.035,0xffd2a0,.34);innerDisk.scale.set(1.55,.34,1.55);
+      const debris=pointCloud(low?1300:3600,new THREE.PointsMaterial({color:0xffb77b,size:low?.025:.034,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));
+      moving.push((t,p)=>{const q=THREE.MathUtils.smoothstep(p,0.05,0.95);star.position.set(3.5-2.1*q,0,0);star.scale.set(1+q*.35,1-q*.48,1-q*.35);disk.rotation.z=t*.08;innerDisk.rotation.z=-t*.11;for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),age=THREE.MathUtils.clamp(u-q*.12,0,1),tail=1.05+age*5.4;debris.pos[i*3]=tail;debris.pos[i*3+1]=Math.sin(u*25+t*.18)*(.08+age*.38);debris.pos[i*3+2]=Math.cos(u*19+t*.13)*(.08+age*.3);}debris.geo.attributes.position.needsUpdate=true;});
     } else if (id === "reconnection") {
       // Antiparallel field lines form two magnetic lobes and an X-type current sheet.
       for(let k=0;k<14;k++){
@@ -277,7 +281,7 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
     const resize=new ResizeObserver(()=>{const w=Math.max(1,root.clientWidth);camera.aspect=w/500;camera.updateProjectionMatrix();renderer.setSize(w,500);});resize.observe(root);
     const animate=(now:number)=>{frame=requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(now-lastRender<(low?1000/30:1000/50))return;lastRender=now;if(state.current.running)elapsed+=dt;const t=elapsed,p=state.current.progress;moving.forEach(fn=>fn(t,p));group.rotation.y=yaw;group.rotation.x=pitch;renderer.render(scene,camera);};
     frame=requestAnimationFrame(animate);
-    return()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointermove",move);renderer.domElement.removeEventListener("pointerup",up);renderer.domElement.removeEventListener("pointercancel",up);renderer.domElement.removeEventListener("wheel",wheel);scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});renderer.dispose();renderer.domElement.remove();};
+    return()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointermove",move);renderer.domElement.removeEventListener("pointerup",up);renderer.domElement.removeEventListener("pointercancel",up);renderer.domElement.removeEventListener("wheel",wheel);scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});renderer.dispose();photosphere.dispose();renderer.domElement.remove();};
   }, [lab.id]);
   return <div ref={host} className="relative overflow-hidden rounded-lg border border-white/10 bg-[#02050b]" style={{height:500}}><div className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-cyan-200/20 bg-slate-950/75 px-3 py-1.5 text-[10px] font-mono tracking-widest text-cyan-100">PHYSICAL MODEL · 3D</div><div className="pointer-events-none absolute bottom-3 right-3 z-10 rounded bg-slate-950/75 px-2 py-1 text-[10px] text-slate-300">Перетаскивайте · колесо — масштаб</div></div>;
 }
@@ -288,9 +292,9 @@ export function ExtendedLabsPage() {
   const [group,setGroup]=useState<Group>(GROUPS[0]);
   const [selected,setSelected]=useState(LABS[0].id);
   const [intensity,setIntensity]=useState(1);
-  const [progress,setProgress]=useState(.35);
+  const [progress,setProgress]=useState(0);
   const [running,setRunning]=useState(true);
-  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>Math.min(1,v+0.003)),80);return()=>window.clearInterval(id);},[running]);
+  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>Math.min(1,v+0.002)),80);return()=>window.clearInterval(id);},[running]);
   useEffect(()=>{if(progress>=1)setRunning(false);},[progress]);
   const lab=useMemo(()=>LABS.find(x=>x.id===selected)??LABS[0],[selected]);
   const entries=LABS.filter(x=>x.group===group);
