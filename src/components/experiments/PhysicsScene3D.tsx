@@ -92,8 +92,8 @@ export function PhysicsScene3D({
     const root = host.current;
     if (!root) return;
     // Reuse the exact ray-marched black-hole renderer from the Overview hero in single-hole experiments.
-    const overviewRaymarch = ["black-hole", "relativistic-jets", "gravitational-lensing", "spaghettification", "spacetime"].includes(variant);
-    const rayHoleRadius = variant === "black-hole" ? 1.18 : variant === "relativistic-jets" ? 0.9 : variant === "gravitational-lensing" ? 0.76 : variant === "spacetime" ? 0.78 : variant === "spaghettification" ? 0.82 : 1.35;
+    const overviewRaymarch = ["black-hole", "relativistic-jets", "gravitational-lensing", "spacetime"].includes(variant);
+    const rayHoleRadius = variant === "black-hole" ? 1.18 : variant === "relativistic-jets" ? 0.9 : variant === "gravitational-lensing" ? 0.76 : 0.78;
     const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
     const isLowMemory = isMobile || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
     let renderer: THREE.WebGLRenderer;
@@ -1720,22 +1720,29 @@ export function PhysicsScene3D({
     }
 
     else if (variant === "spaghettification") {
-      // ESO AT2019qiz visual reference: tidal stretching, a returning debris stream,
-      // circularisation/shocks and a broad, expanding outflow (not a pair of cartoon jets).
+      // Dedicated 3D TDE composition based on ESO's AT2019qiz animation.
+      // The black hole is rendered here as geometry, not as the homepage ray-marched backdrop.
       const hole = blackHole(0.82);
       scene.add(hole);
       const disk = accretionDisk(1.08, 3.25);
       disk.rotation.x = Math.PI / 2.25;
-      disk.visible = !overviewRaymarch;
+      disk.visible = true;
 
       const starGeometry = new THREE.SphereGeometry(0.62, isLowMemory ? 48 : 112, isLowMemory ? 32 : 72);
       const starBase = (starGeometry.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
       const starMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0xffcf91, roughness: 0.48, metalness: 0.02,
-        emissive: 0xff7a32, emissiveIntensity: 0.72, map: plasmaTexture
+        color: 0xffd5a0, roughness: 0.48, metalness: 0.02,
+        emissive: 0xff7a32, emissiveIntensity: 0.82, map: plasmaTexture,
+        transparent: true
       });
       const star = new THREE.Mesh(starGeometry, starMaterial);
       scene.add(star);
+      const starHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTexture, color: 0xffa45f, transparent: true, opacity: 0.62,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      starHalo.scale.set(2.2, 2.2, 1);
+      star.add(starHalo);
 
       // Two continuous tidal streams: the bound stream curves back around the hole,
       // while the returning stream intersects it and produces a visible shock region.
@@ -1828,20 +1835,20 @@ export function PhysicsScene3D({
         const outflowOn = THREE.MathUtils.smoothstep(p, 0.58, 0.9);
 
         // The star is stretched along the radial direction and compressed transversely.
-        const stretch = 1 + strength * 5.4;
-        const centerX = 5.55 - encounter * 3.15;
+        const centerX = -5.55 + encounter * 2.75;
         const attr = starGeometry.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < attr.count; i++) {
           const x = starBase[i * 3]!, y = starBase[i * 3 + 1]!, z = starBase[i * 3 + 2]!;
-          const radial = Math.max(0.12, 1 - 0.22 * (x / 0.62));
-          const localStretch = 1 + (stretch - 1) * radial;
-          const pulled = x * localStretch - strength * x * x * 1.85;
-          const transverse = 1 / Math.sqrt(localStretch);
+          // Preserve a rounded stellar core; tidal pull mainly deforms the BH-facing hemisphere.
+          const facing = THREE.MathUtils.smoothstep(x / 0.62, -0.12, 0.96);
+          const radialTip = Math.pow(Math.max(0, x / 0.62), 1.65);
+          const pulled = x + strength * facing * radialTip * 1.55;
+          const transverse = 1 - strength * 0.12;
           attr.setXYZ(i, pulled, y * transverse, z * transverse);
         }
         attr.needsUpdate = true;
         starGeometry.computeVertexNormals();
-        star.position.set(centerX, 0.12 + Math.sin(t * 0.8) * 0.018, 0.08);
+        star.position.set(centerX, 0.12 + Math.sin(t * 0.8) * 0.018, 0.62);
         star.rotation.set(0.025 * Math.sin(t * 0.35), t * 0.012, 0.035 * Math.sin(t * 0.28));
         starMaterial.opacity = 1 - THREE.MathUtils.smoothstep(p, 0.7, 0.98) * 0.96;
         starMaterial.emissiveIntensity = 0.7 + strength * 0.65;
@@ -1858,9 +1865,9 @@ export function PhysicsScene3D({
             let x: number, y: number, z: number;
             if (u < 0.34) {
               const q = u / 0.34;
-              x = centerX - (centerX - 2.0) * q;
+              x = centerX + 0.72 - (centerX + 0.72 - 2.0) * q;
               y = 0.12 + Math.sin(q * 8 + t * 0.35) * 0.035;
-              z = (branch === 0 ? 1 : -1) * (0.08 + q * 0.06);
+              z = 0.62 * (1 - q) + (branch === 0 ? 1 : -1) * (0.08 + q * 0.06);
             } else {
               const q = (u - 0.34) / 0.66;
               const angle = (branch === 0 ? 0.08 : 0.95) + q * (branch === 0 ? 4.65 : -3.65);
@@ -1885,9 +1892,9 @@ export function PhysicsScene3D({
           let x: number, y: number, z: number;
           if (q < 0.34) {
             const u = q / 0.34;
-            x = centerX - (centerX - 2.0) * u;
+            x = centerX + 0.72 - (centerX + 0.72 - 2.0) * u;
             y = 0.12 + Math.sin(u * 8 + t * 0.35 + debrisPhase[i]!) * 0.07;
-            z = Math.cos(debrisPhase[i]!) * 0.11;
+            z = 0.62 * (1 - u) + Math.cos(debrisPhase[i]!) * 0.11;
           } else {
             const u = (q - 0.34) / 0.66;
             const angle = (branch === 0 ? 0.08 : 0.95) + u * (branch === 0 ? 4.65 : -3.65);
@@ -1931,7 +1938,7 @@ export function PhysicsScene3D({
         shockGlow.intensity = shockOn * 18;
         outflowGlow.intensity = outflowOn * 13;
       });
-      camera.position.set(0, 6.5, 15.5);
+      camera.position.set(-1.05, 5.4, 14.8);
     }
 
     if (overviewRaymarch) { camera.fov = 2 * Math.atan(0.9) * 180 / Math.PI; camera.updateProjectionMatrix(); }
