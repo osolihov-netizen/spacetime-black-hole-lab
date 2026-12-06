@@ -871,11 +871,11 @@ export function PhysicsScene3D({
         (shockRing.material as THREE.MeshBasicMaterial).opacity = 0;
         // A brief compact shock flash is secondary; the visible kilonova is the
         // expanding radioactive ejecta, not a giant glowing ball at the origin.
-        flareCore.scale.setScalar(0.08 + flare * 0.20);
-        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.22;
+        flareCore.scale.setScalar(0.10 + flare * 0.62);
+        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.58;
         kilonovaFlash.position.set(0, 0.06, 0);
-        kilonovaFlash.scale.setScalar(0.9 + flare * 1.6);
-        kilonovaFlash.material.opacity = flare * 0.10;
+        kilonovaFlash.scale.setScalar(2.2 + flare * 6.8);
+        kilonovaFlash.material.opacity = flare * 0.34;
         remnant.scale.setScalar(0.001 + remnantPhase * 0.56);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
@@ -887,7 +887,7 @@ export function PhysicsScene3D({
       });
       camera.fov = 54;
       camera.updateProjectionMatrix();
-      camera.position.set(0, 13.5, 35.5);
+      camera.position.set(0, 16.5, 44);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
       const isKilonova = variant === "kilonova";
