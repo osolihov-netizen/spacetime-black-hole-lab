@@ -242,9 +242,11 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     renderer.domElement.addEventListener("pointercancel", pointerUp);
     renderer.domElement.addEventListener("wheel", wheel, { passive: false });
 
+    const frameInterval = isLowMemory ? 1000 / 30 : 1000 / 45;
     const tick = (now: number) => {
       if (!inViewport) { raf = 0; return; }
       raf = requestAnimationFrame(tick);
+      if (now - last < frameInterval) return;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       const p = params.current;
