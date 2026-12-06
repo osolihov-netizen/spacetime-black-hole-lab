@@ -595,9 +595,11 @@ export function PhysicsScene3D({
       const bridge = new THREE.Points(bridgeGeometry, bridgeMaterial);
       scene.add(bridge);
 
-      // Ejecta is concentrated around the orbital plane; a small polar component
-      // represents the faster, lower-mass outflow.
-      const ejectaCount = isLowMemory ? 14000 : 110000;
+      // Three physically distinct ejecta components: equatorial tidal tails,
+      // broad shock-heated dynamical ejecta, and a lower-mass fast polar wind.
+      // The particle field expands from the merger site instead of collecting
+      // into a bright central sphere.
+      const ejectaCount = isLowMemory ? 22000 : 180000;
       const ejectaPositions = new Float32Array(ejectaCount * 3);
       const ejectaDirections = new Float32Array(ejectaCount * 3);
       const ejectaAngles = new Float32Array(ejectaCount);
@@ -609,17 +611,16 @@ export function PhysicsScene3D({
       const ejectaArm = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
         const sample = Math.random();
-        const component = sample < 0.10 ? 2 : sample < 0.34 ? 0 : 1;
+        const component = sample < 0.16 ? 2 : sample < 0.43 ? 0 : 1;
         const arm = Math.random() < 0.5 ? 0 : Math.PI;
-        // Matter is launched across the full 3-D solid angle. The tidal component
-        // keeps broad spiral structure, while shock ejecta fills the volume rather
-        // than collapsing into a thin equatorial sheet or two pencil-like jets.
+        // Tidal matter is preferentially equatorial; shock ejecta occupies a
+        // broad 3-D fan; the fast, low-mass wind is concentrated toward both poles.
         const angle = Math.random() * Math.PI * 2;
         const y = component === 2
-          ? (Math.random() < 0.5 ? -1 : 1) * (0.38 + Math.random() * 0.58)
+          ? (Math.random() < 0.5 ? -1 : 1) * (0.72 + Math.random() * 0.25)
           : component === 0
-            ? (Math.random() - 0.5) * 1.25
-            : (Math.random() * 1.72 - 0.86);
+            ? (Math.random() - 0.5) * 0.42
+            : (Math.random() * 1.56 - 0.78);
         ejectaComponent[i] = component;
         ejectaArm[i] = arm;
         ejectaAngles[i] = angle;
@@ -629,11 +630,14 @@ export function PhysicsScene3D({
         ejectaDirections[i * 3] = Math.cos(angle) * planar;
         ejectaDirections[i * 3 + 1] = y;
         ejectaDirections[i * 3 + 2] = Math.sin(angle) * planar;
+        // Dimensionless visual speeds are deliberately normalized so the
+        // expanding ejecta remains in the camera volume instead of disappearing
+        // beyond the frame at late merger phases.
         ejectaSpeeds[i] = component === 2
-          ? 5.0 + Math.random() * 3.2
+          ? 1.02 + Math.random() * 0.32
           : component === 0
-            ? 1.6 + Math.random() * 2.8
-            : 2.2 + Math.random() * 3.4;
+            ? 0.62 + Math.random() * 0.30
+            : 0.76 + Math.random() * 0.42;
         ejectaPhases[i] = Math.random() * Math.PI * 2;
       }
       const ejectaColors = new Float32Array(ejectaCount * 3);
@@ -644,7 +648,7 @@ export function PhysicsScene3D({
       const ejectaGeometry = new THREE.BufferGeometry();
       ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
       ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
-      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.10 : 0.135, transparent: true, opacity: 0, alphaTest: 0.002, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.13 : 0.17, transparent: true, opacity: 0, alphaTest: 0.001, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
@@ -733,12 +737,13 @@ export function PhysicsScene3D({
         }
         (bridgeGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-        // Persistent spacetime curvature follows each neutron star around its orbit.
-        // On top of those moving gravity wells, a separate quadrupolar gravitational
-        // wave train propagates outwards continuously (not as decorative orbiting rings).
+        // The two local gravity wells follow the neutron stars. Gravitational
+        // radiation is a separate, outward-moving quadrupolar wave packet whose
+        // source is the binary's barycentre (the merger centre), never each particle
+        // or every point of the grid.
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
-        const orbitalWavePhase = 2 * angle;
         const waveActivity = 0.62 + 0.38 * THREE.MathUtils.smoothstep(p, 0.28, 0.78);
+        const wavefrontRadius = 1.2 + t * 1.75 + THREE.MathUtils.smoothstep(p, 0.18, 0.82) * 5.5;
         for (let v = 0; v < gridVertexCount; v++) {
           const x = gridBaseX[v], z = gridBaseZ[v];
           const dxA = x - starA.position.x, dzA = z - starA.position.z;
@@ -751,27 +756,34 @@ export function PhysicsScene3D({
           const gravityWellB = -1.08 * Math.exp(-rB2 / 1.55);
           const radius = Math.sqrt(x * x + z * z);
           const theta = Math.atan2(z, x);
-          const quadrupole = Math.cos(2 * theta - orbitalWavePhase);
-          // Outward-moving crests: sin(k r - omega t), with the binary's
-          // time-varying quadrupole pattern and a gradual falloff with distance.
-          const radialDecay = 1 / Math.sqrt(1 + radius * 0.22);
-          const carrier = Math.sin(radius * 4.35 - t * 5.4) + 0.22 * Math.sin(radius * 8.7 - t * 10.8 + 0.5);
-          const waveStrain = carrier * quadrupole * radialDecay * waveActivity * 0.27;
+          const quadrupole = Math.cos(2 * (theta - angle));
+          // A finite outgoing wave train: its crests form expanding fronts centred
+          // on the binary's centre of mass. The Gaussian envelope prevents the
+          // entire grid from rippling simultaneously or looking like waves emitted
+          // independently by every ejecta clump.
+          const frontDistance = radius - wavefrontRadius;
+          const waveEnvelope = Math.exp(-(frontDistance * frontDistance) / 5.2) * THREE.MathUtils.smoothstep(radius, 1.0, 2.2);
+          const carrier = Math.sin(frontDistance * 3.2) + 0.24 * Math.sin(frontDistance * 6.4 + 0.7);
+          const radialDecay = 1 / Math.sqrt(1 + wavefrontRadius * 0.12);
+          const waveStrain = carrier * quadrupole * waveEnvelope * radialDecay * waveActivity * 0.62;
           gridPositions.setY(v, gravityWellA + gravityWellB + waveStrain);
         }
         gridPositions.needsUpdate = true;
         gridMaterial.opacity = 0.52 + waveActivity * 0.12;
 
-        const ejectaAge = Math.max(0, p - 0.69);
-        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.68, 0.82);
-        const ejectaExpansion = 8.2;
+        // Normalize the expansion clock across the merger-to-kilonova interval.
+        // The outer plume reaches roughly 10–19 scene units: large in-frame,
+        // rather than being thrown tens of units beyond the camera.
+        const ejectaAge = THREE.MathUtils.smoothstep(p, 0.67, 0.94);
+        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.66, 0.79);
+        const ejectaExpansion = 1;
         ejectaMaterial.opacity = ejectaStrength * 0.98;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
           const component = ejectaComponent[i];
           const phase = ejectaPhases[i];
           const angle0 = ejectaAngles[i];
-          const age = ejectaAge * ejectaSpeeds[i] * (component === 2 ? 5.8 : component === 0 ? 4.5 : 4.9);
+          const age = ejectaAge * ejectaSpeeds[i];
           const flutter = 0.84 + 0.16 * Math.sin(t * (2.1 + component * 0.7) + phase);
           const clump = 1 + 0.22 * Math.sin(angle0 * 5.0 + phase * 0.7) + 0.12 * Math.sin(angle0 * 11.0 - phase * 0.4);
           const twist = (component === 0 ? 1.35 : component === 1 ? 0.42 : 0.10) * Math.sqrt(Math.max(0, ejectaAge));
@@ -781,16 +793,16 @@ export function PhysicsScene3D({
             // Two long tidal arms: spiral, clumpy and concentrated near the orbital plane,
             // rather than a uniformly expanding spherical particle shell.
             const armFan = 1 + 0.18 * Math.sin(angle0 * 7 + phase) + 0.12 * Math.cos(angle0 * 13 - phase);
-            const r = age * clump * armFan * ejectaExpansion;
-            const vertical = ejectaVertical[i] * (0.82 + age * 0.16) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.14;
-            const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical * 0.62));
+            const r = age * 11.8 * clump * armFan * ejectaExpansion;
+            const vertical = ejectaVertical[i] * (0.88 + age * 0.10) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.035;
+            const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
-            ejectaPositions[i * 3 + 1] = vertical * r * 0.88;
+            ejectaPositions[i * 3 + 1] = vertical * r * 0.34;
             ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * planar * flutter;
           } else if (component === 1) {
             // Shock-heated dynamical ejecta: a broad, lopsided fan with turbulent fragments.
             const bias = 1 + 0.38 * Math.cos(angle0 - 0.62) + 0.16 * Math.sin(angle0 * 3 + phase);
-            const r = age * clump * Math.max(0.28, bias) * ejectaExpansion;
+            const r = age * 13.8 * clump * Math.max(0.32, bias) * ejectaExpansion;
             const vertical = THREE.MathUtils.clamp(ejectaVertical[i] * (1 + asymmetry * 0.35) + Math.sin(phase + t * 1.6) * ejectaAge * 0.12, -0.96, 0.96);
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
@@ -799,10 +811,10 @@ export function PhysicsScene3D({
           } else {
             // Fast, narrow bipolar polar component; it stays visually distinct from the red equatorial debris.
             const sign = Math.sign(ejectaVertical[i]) || 1;
-            const spread = 0.16 + age * 0.62;
+            const spread = 0.42 + age * 1.25;
             const polarAngle = angle0 + phase * 0.08;
-            const vertical = sign * Math.min(0.995, 0.46 + age * 0.20);
-            const radial = (0.62 + age * 1.45) * ejectaExpansion;
+            const vertical = sign * Math.min(0.995, 0.78 + age * 0.17);
+            const radial = age * 15.2 * ejectaExpansion;
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(polarAngle) * (spread + radial * planar) * (1 + 0.3 * Math.sin(t + phase));
             ejectaPositions[i * 3 + 1] = sign * radial * vertical;
@@ -817,16 +829,20 @@ export function PhysicsScene3D({
         (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0;
         shockRing.visible = false;
         (shockRing.material as THREE.MeshBasicMaterial).opacity = 0;
-        flareCore.scale.setScalar(0.12 + flare * 0.62);
-        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.72;
+        // A brief compact shock flash is secondary; the visible kilonova is the
+        // expanding radioactive ejecta, not a giant glowing ball at the origin.
+        flareCore.scale.setScalar(0.08 + flare * 0.20);
+        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.22;
         kilonovaFlash.position.set(0, 0.06, 0);
-        kilonovaFlash.scale.setScalar(2.4 + flare * 14.0);
-        kilonovaFlash.material.opacity = flare * 0.98;
-        remnant.scale.setScalar(0.001 + remnantPhase * 1.08);
+        kilonovaFlash.scale.setScalar(0.9 + flare * 1.6);
+        kilonovaFlash.material.opacity = flare * 0.10;
+        remnant.scale.setScalar(0.001 + remnantPhase * 0.56);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
-        accretionDisk.material.opacity = THREE.MathUtils.smoothstep(p, 0.75, 0.92) * 0.2;
-        accretionDisk.scale.setScalar(0.55 + remnantPhase * 0.8);
+        // A faint, compact residual torus may remain, but it must not read as
+        // the main event or hide the expanding ejecta.
+        accretionDisk.material.opacity = THREE.MathUtils.smoothstep(p, 0.78, 0.94) * 0.055;
+        accretionDisk.scale.setScalar(0.48 + remnantPhase * 0.42);
         mergerLight.intensity = 62 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
       });
       camera.fov = 54;
