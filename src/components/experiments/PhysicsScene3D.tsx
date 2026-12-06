@@ -607,6 +607,9 @@ export function PhysicsScene3D({
       const ejectaPolar = new Uint8Array(ejectaCount);
       const ejectaSpeeds = new Float32Array(ejectaCount);
       const ejectaPhases = new Float32Array(ejectaCount);
+      const ejectaBirth = new Float32Array(ejectaCount);
+      const ejectaDepth = new Float32Array(ejectaCount);
+      const ejectaClumpSeed = new Float32Array(ejectaCount);
       const ejectaComponent = new Uint8Array(ejectaCount); // 0: tidal arms, 1: shock-heated fan, 2: polar outflow
       const ejectaArm = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
@@ -641,6 +644,13 @@ export function PhysicsScene3D({
             ? 0.62 + Math.random() * 0.30
             : 0.76 + Math.random() * 0.42;
         ejectaPhases[i] = Math.random() * Math.PI * 2;
+        // Staggered launch times and a broad radial velocity distribution turn
+        // the ejecta into a persistent 3-D volume, not one thin expanding shell.
+        ejectaBirth[i] = Math.random() * 0.24;
+        ejectaDepth[i] = component === 0
+          ? 0.58 + Math.random() * 0.42
+          : 0.20 + Math.pow(Math.random(), 0.62) * 0.80;
+        ejectaClumpSeed[i] = 0.72 + Math.random() * 0.58;
       }
       const ejectaColors = new Float32Array(ejectaCount * 3);
       for (let i = 0; i < ejectaCount; i++) {
@@ -652,6 +662,7 @@ export function PhysicsScene3D({
       ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
       const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.25 : 0.34, transparent: true, opacity: 0, alphaTest: 0.001, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
+      ejecta.frustumCulled = false;
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
       mergerLight.position.set(0, 0, 0);
@@ -661,8 +672,8 @@ export function PhysicsScene3D({
           uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
           transparent: true, side: THREE.BackSide, depthWrite: false,
           blending: THREE.AdditiveBlending, toneMapped: false,
-          vertexShader: "varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vPos=position; gl_Position=projectionMatrix*mv; }",
-          fragmentShader: "uniform float uTime; uniform float uOpacity; varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),0.72); float turbulence=.52+.48*sin(vPos.y*17.0+uTime*4.8+sin(vPos.x*13.0-uTime*1.6)*2.8); float filaments=.5+.5*sin(vPos.z*29.0-uTime*3.7+sin(vPos.y*21.0)*2.2); float breakup=smoothstep(.10,.48,turbulence*filaments); vec3 hot=mix(vec3(.72,.035,.006),vec3(1.0,.78,.30),clamp(turbulence*.72+filaments*.38,0.0,1.0)); gl_FragColor=vec4(hot,rim*uOpacity*breakup*(.72+.28*turbulence)); }"
+          vertexShader: "varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ float n=sin(position.x*5.7+position.z*3.1)*sin(position.y*7.3-position.x*2.2); float m=sin(position.z*11.0+position.y*4.4+position.x*6.1); vec3 warped=position*(1.0+0.105*n+0.045*m); vec4 mv=modelViewMatrix*vec4(warped,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vPos=warped; gl_Position=projectionMatrix*mv; }",
+          fragmentShader: "uniform float uTime; uniform float uOpacity; varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),0.62); float cloud=sin(vPos.x*5.3+sin(vPos.z*3.2+uTime*.12)*2.0)*sin(vPos.y*6.7-vPos.z*2.4); float filaments=sin(vPos.z*13.0-uTime*.28+sin(vPos.y*9.0)*2.4)*sin(vPos.x*8.0+vPos.y*5.0); float knots=smoothstep(-.32,.58,cloud*.72+filaments*.42); vec3 hot=mix(vec3(.34,.012,.035),vec3(1.0,.56,.19),clamp(.25+knots*.82,0.0,1.0)); float alpha=rim*uOpacity*knots*(.55+.45*knots); gl_FragColor=vec4(hot,alpha); }"
         })
       );
       // A broad, ragged shock front makes the detonation read as an actual blast;
@@ -788,18 +799,39 @@ export function PhysicsScene3D({
         // This is deliberately not a spherical shell: the shock-heated debris
         // breaks into broad asymmetric plumes, turbulent filaments and knots,
         // while tidal arms and the fast polar component remain distinct.
-        const launch = THREE.MathUtils.smoothstep(p, 0.715, 0.805);
-        const ejectaAge = THREE.MathUtils.clamp((p - 0.715) / 0.285, 0, 1);
-        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.70, 0.78);
-        const expansionClock = launch * (1.0 + Math.max(0, t - 0.3) * 0.34);
-        ejectaMaterial.opacity = ejectaStrength * 1.0;
+        // Borrow the supernovaEjecta approach from Nebula Dust Engine:
+        // layered ejecta, clump-weighted density, staggered outflow and long plumes.
+        // The full detonation now occupies the final 28.5% of the simulation
+        // timeline instead of being compressed into the brief 0.715–0.805 window.
+        const detonationProgress = THREE.MathUtils.clamp((p - 0.715) / 0.285, 0, 1);
+        const ejectaAge = detonationProgress;
+        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.70, 0.775);
+        const expansionClock = Math.pow(detonationProgress, 1.22);
+        ejectaMaterial.opacity = ejectaStrength * 0.96;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
           const component = ejectaComponent[i];
           const seed = ejectaPhases[i];
           const baseAngle = ejectaAngles[i];
           const speed = ejectaSpeeds[i];
-          const age = expansionClock * speed;
+          const bornAt = ejectaBirth[i] * 0.72;
+          if (detonationProgress < bornAt) {
+            ejectaPositions[i * 3] = 1000;
+            ejectaPositions[i * 3 + 1] = 1000;
+            ejectaPositions[i * 3 + 2] = 1000;
+            continue;
+          }
+          const particleAge = THREE.MathUtils.clamp(
+            (detonationProgress - bornAt) / Math.max(0.001, 1 - bornAt), 0, 1
+          );
+          const age = expansionClock * particleAge * speed;
+          const depth = ejectaDepth[i];
+          const densityNoise = Math.sin(baseAngle * 5.7 + ejectaVertical[i] * 7.3 + seed * 0.7)
+            * Math.sin(baseAngle * 11.3 - seed * 1.4)
+            + 0.48 * Math.cos(ejectaVertical[i] * 17.0 + seed * 2.1);
+          const densityClump = THREE.MathUtils.clamp(
+            ejectaClumpSeed[i] * (0.78 + densityNoise * 0.22), 0.34, 1.72
+          );
           const armDirection = ejectaArm[i] === 0 ? 1 : -1;
           const clump = 1
             + 0.26 * Math.sin(baseAngle * 6.0 + seed * 0.8)
@@ -816,7 +848,7 @@ export function PhysicsScene3D({
             // Equatorial tidal tails: two long, ragged, twisting streams.
             const armFan = 1 + 0.24 * Math.sin(baseAngle * 8 + seed)
               + 0.16 * Math.cos(baseAngle * 15 - seed * 0.6);
-            const r = age * 26.0 * clump * armFan;
+            const r = age * 25.0 * depth * densityClump * clump * armFan;
             const vertical = ejectaVertical[i] * 0.42
               + turbulenceB * ejectaAge * 0.10;
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
@@ -837,7 +869,7 @@ export function PhysicsScene3D({
               -0.985, 0.985
             );
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
-            const radial = age * 34.0 * clump * Math.max(0.18, lobe);
+            const radial = age * 34.0 * depth * densityClump * clump * Math.max(0.18, lobe);
             const sideways = age * ejectaAge * (turbulenceA * 1.35 + turbulenceC * 0.75);
             ejectaPositions[i * 3] = Math.cos(angle) * radial * planar
               + Math.cos(angle + Math.PI / 2) * sideways;
@@ -850,7 +882,7 @@ export function PhysicsScene3D({
             const sign = Math.sign(ejectaVertical[i]) || 1;
             const cone = 0.24 + age * 1.75;
             const polarAngle = baseAngle + turbulenceC * 0.18;
-            const radial = age * 37.0 * (0.88 + 0.12 * clump);
+            const radial = age * 36.0 * depth * densityClump * (0.88 + 0.12 * clump);
             const vertical = sign * Math.min(0.998, 0.84 + age * 0.13);
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(polarAngle) * (cone + radial * planar);
@@ -859,13 +891,14 @@ export function PhysicsScene3D({
           }
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-        const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.79) * (1 - THREE.MathUtils.smoothstep(p, 0.96, 1.0));
-        const shellRadius = 2.8 + launch * 25.0;
+        const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.77)
+          * (1 - THREE.MathUtils.smoothstep(p, 0.88, 0.98));
+        const shellRadius = 1.8 + expansionClock * 22.0;
         shockShell.visible = ejectaStrength > 0.01;
         shockShell.position.set(0, 0.06, 0);
         shockShell.scale.set(shellRadius, shellRadius * 0.82, shellRadius);
         (shockShell.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
-        (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = ejectaStrength * 1.35;
+        (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = ejectaStrength * 0.78;
         shockRing.visible = false;
         (shockRing.material as THREE.MeshBasicMaterial).opacity = 0;
         // A brief compact shock flash is secondary; the visible kilonova is the
@@ -873,8 +906,8 @@ export function PhysicsScene3D({
         flareCore.scale.setScalar(0.10 + flare * 3.4);
         (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.92;
         kilonovaFlash.position.set(0, 0.06, 0);
-        kilonovaFlash.scale.setScalar(3.5 + flare * 28.0);
-        kilonovaFlash.material.opacity = flare * 0.82;
+        kilonovaFlash.scale.setScalar(2.8 + flare * 20.0);
+        kilonovaFlash.material.opacity = flare * 0.72;
         remnant.scale.setScalar(0.001 + remnantPhase * 0.56);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
