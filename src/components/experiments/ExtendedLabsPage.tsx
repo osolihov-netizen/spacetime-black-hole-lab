@@ -71,7 +71,7 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
     const group = new THREE.Group(); scene.add(group);
     const mats = {
       core: new THREE.MeshStandardMaterial({ color: lab.color, emissive: lab.color, emissiveIntensity: 0.8, roughness: 0.3, metalness: 0.15 }),
-      dim: new THREE.MeshBasicMaterial({ color: lab.color, transparent: true, opacity: 0.28, wireframe: true }),
+      dim: new THREE.LineBasicMaterial({ color: lab.color, transparent: true, opacity: 0.28 }),\n      dimMesh: new THREE.MeshBasicMaterial({ color: lab.color, transparent: true, opacity: 0.28, wireframe: true }),
       particle: new THREE.PointsMaterial({ color: lab.color, size: low ? 0.07 : 0.095, transparent: true, opacity: 0.88, sizeAttenuation: true }),
       warm: new THREE.MeshStandardMaterial({ color: 0xffa45f, emissive: 0xff572e, emissiveIntensity: 0.6, roughness: 0.45 }),
     };
@@ -109,8 +109,8 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
       moving.push(t=>{const scale=1+Math.sin(t*.55+state.current.progress*4)*.12*state.current.intensity;shell.scale.setScalar(scale);});
     } else if (lab.mode === "layers") {
       sphere(1.55,mats.warm);
-      const inner=sphere(1.12); const core=sphere(.62,new THREE.MeshStandardMaterial({color:0xf1f7ff,emissive:lab.color,emissiveIntensity:.5}));
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(1.85,.045,8,120),mats.dim);ring.rotation.x=Math.PI/2;group.add(ring);
+      sphere(1.12); const core=sphere(.62,new THREE.MeshStandardMaterial({color:0xf1f7ff,emissive:lab.color,emissiveIntensity:.5}));
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(1.85,.045,8,120),mats.dimMesh);ring.rotation.x=Math.PI/2;group.add(ring);
       moving.push(t=>{ring.rotation.z=t*.12;core.rotation.y=t*.18;});
     } else if (lab.mode === "disk") {
       sphere(.72);
@@ -145,13 +145,13 @@ export function ExtendedLabsPage() {
   const [selected,setSelected]=useState(LABS[0].id);
   const [intensity,setIntensity]=useState(1);
   const [progress,setProgress]=useState(.35);
-  const [running,setRunning]=useState(true);
+  const [running,setRunning]=useState(true);\n  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>v>=1?0:Math.min(1,v+0.006)),80);return()=>window.clearInterval(id);},[running]);
   const lab=useMemo(()=>LABS.find(x=>x.id===selected)??LABS[0],[selected]);
   const entries=LABS.filter(x=>x.group===group);
   useEffect(()=>{setSelected(entries[0].id);},[group]);
   return <div className="space-y-6 p-4 sm:p-8 lg:p-10">
     <PageHeader index="25" title="Расширенная астрофизическая лаборатория" kicker="Пять направлений · 25 новых экспериментов">Дополнительные эксперименты к существующим лабораториям. Выбирайте явление, меняйте параметры и наблюдайте качественную интерактивную 3D-модель. Это наглядные модели, а не полноценные численные расчёты гидродинамики или общей теории относительности.</PageHeader>
-    <div className="flex flex-wrap gap-2">{GROUPS.map(g=><button key={g} type="button" onClick={()=>setGroup(g)} className={`rounded-md border px-3 py-2 text-xs transition-colors ${group===g?"border-cyan-300/40 bg-cyan-300/10 text-cyan-100":"border-glass-border text-muted-foreground hover:bg-accent"}`}>{g}</button>)}</div>
+    <div className="flex flex-wrap gap-2">{GROUPS.map(g=><button key={g} type="button" onClick={()=>{setGroup(g);setSelected(LABS.find(x=>x.group===g)!.id);}} className={`rounded-md border px-3 py-2 text-xs transition-colors ${group===g?"border-cyan-300/40 bg-cyan-300/10 text-cyan-100":"border-glass-border text-muted-foreground hover:bg-accent"}`}>{g}</button>)}</div>
     <div className="grid gap-4 xl:grid-cols-[290px_minmax(0,1fr)]">
       <Panel title={group}>
         <div className="max-h-[610px] space-y-1 overflow-y-auto pr-1">{entries.map((item,i)=><button key={item.id} type="button" onClick={()=>setSelected(item.id)} className={`w-full rounded-md border px-3 py-3 text-left transition-colors ${selected===item.id?"border-primary/40 bg-primary/10 text-foreground":"border-transparent text-muted-foreground hover:bg-accent/70"}`}><span className="mr-2 font-mono text-[10px] opacity-50">0{i+1}</span><span className="text-sm">{item.title}</span></button>)}</div>
