@@ -112,7 +112,7 @@ export function PhysicsScene3D({
     const devicePixelRatio = window.devicePixelRatio || 1;
     const highEndDesktop = !isLowMemory && (navigator.hardwareConcurrency ?? 8) >= 8
       && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) >= 8;
-    renderer.setPixelRatio(isLowMemory ? Math.min(1, devicePixelRatio) : Math.min(highEndDesktop ? 2 : 1.5, devicePixelRatio));
+    renderer.setPixelRatio(isLowMemory ? Math.min(isMobile ? 0.9 : 0.85, devicePixelRatio) : Math.min(highEndDesktop ? 2 : 1.5, devicePixelRatio));
     renderer.shadowMap.enabled = !isLowMemory;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = !isLowMemory;
@@ -1826,10 +1826,59 @@ export function PhysicsScene3D({
     let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
     let cameraRadius = camera.position.length();
     const basePhi = Math.acos(THREE.MathUtils.clamp(camera.position.y / cameraRadius, -1, 1));
-    const pointerDown = (event: PointerEvent) => { dragging = true; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId); };
-    const pointerMove = (event: PointerEvent) => { if (!dragging) return; yaw += (event.clientX - lastX) * 0.006; pitch = THREE.MathUtils.clamp(pitch + (event.clientY - lastY) * 0.004, -0.85, 0.85); lastX = event.clientX; lastY = event.clientY; };
-    const pointerUp = () => { dragging = false; };
-    const wheel = (event: WheelEvent) => { event.preventDefault(); cameraRadius = THREE.MathUtils.clamp(cameraRadius * (event.deltaY > 0 ? 1.08 : 0.92), 6, 28); };
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let pinchStartDistance = 0;
+    let pinchStartRadius = cameraRadius;
+    const pointerDistance = () => {
+      const points = Array.from(activePointers.values());
+      if (points.length < 2) return 0;
+      return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    };
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.userSelect = "none";
+    const pointerDown = (event: PointerEvent) => {
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      renderer.domElement.setPointerCapture(event.pointerId);
+      if (activePointers.size === 1) {
+        dragging = true;
+        lastX = event.clientX;
+        lastY = event.clientY;
+      } else if (activePointers.size === 2) {
+        dragging = false;
+        pinchStartDistance = Math.max(1, pointerDistance());
+        pinchStartRadius = cameraRadius;
+      }
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (!activePointers.has(event.pointerId)) return;
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (activePointers.size >= 2) {
+        const distance = pointerDistance();
+        if (pinchStartDistance > 0) cameraRadius = THREE.MathUtils.clamp(pinchStartRadius * pinchStartDistance / Math.max(1, distance), 6, 28);
+        return;
+      }
+      if (!dragging) return;
+      yaw += (event.clientX - lastX) * 0.006;
+      pitch = THREE.MathUtils.clamp(pitch + (event.clientY - lastY) * 0.004, -0.85, 0.85);
+      lastX = event.clientX;
+      lastY = event.clientY;
+    };
+    const pointerUp = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId);
+      if (activePointers.size === 1) {
+        const remaining = Array.from(activePointers.values())[0];
+        dragging = true;
+        lastX = remaining.x;
+        lastY = remaining.y;
+      } else {
+        dragging = false;
+        pinchStartDistance = 0;
+      }
+    };
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      cameraRadius = THREE.MathUtils.clamp(cameraRadius * (event.deltaY > 0 ? 1.08 : 0.92), 6, 28);
+    };
     renderer.domElement.addEventListener("pointerdown", pointerDown);
     renderer.domElement.addEventListener("pointermove", pointerMove);
     renderer.domElement.addEventListener("pointerup", pointerUp);
