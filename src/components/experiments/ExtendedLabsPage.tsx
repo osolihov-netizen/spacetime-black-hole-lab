@@ -33,7 +33,8 @@ const PARAMS: Record<string, LabParameter[]> = {
   cooling:[{key:"temperature",label:"Начальная температура",min:.3,max:2.5,step:.1,value:1,unit:"T₀",hint:"Меняет начальную тепловую яркость и темп охлаждения."},{key:"mass",label:"Масса нейтронной звезды",min:.8,max:2.2,step:.1,value:1.4,unit:"M☉",hint:"Меняет тепловую инерцию модели."}],
   interior:[{key:"mass",label:"Масса нейтронной звезды",min:.8,max:2.2,step:.1,value:1.4,unit:"M☉",hint:"Меняет компактность при фиксированном масштабе радиуса."},{key:"density",label:"Центральная плотность",min:.5,max:2.5,step:.1,value:1,unit:"ρ₀",hint:"Меняет контраст плотности между ядром и корой."}]
 };
-\ntype Lab = { id: string; group: Group; title: string; summary: string; mechanism: string; formula: string; color: number; mode: "orbit" | "field" | "spiral" | "star" | "shell" | "flow" | "disk" | "layers"; };
+
+type Lab = { id: string; group: Group; title: string; summary: string; mechanism: string; formula: string; color: number; mode: "orbit" | "field" | "spiral" | "star" | "shell" | "flow" | "disk" | "layers"; };
 
 const LABS: Lab[] = [
   { id:"resonance", group:"Гравитация", title:"Орбитальный резонанс", summary:"Два тела обращаются вокруг центральной массы и периодически сближаются в повторяющихся конфигурациях.", mechanism:"Резонанс возникает, когда периоды обращения соотносятся как небольшие целые числа. Повторяющиеся гравитационные возмущения могут усиливать или ограничивать изменения орбит.", formula:"T₁ / T₂ = p / q", color:0x67d9ff, mode:"orbit" },
@@ -169,7 +170,8 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
     stars.obj.removeFromParent();
     scene.add(stars.obj);
 
-    const id = lab.id;\n    const pv = (key: string, fallback: number) => state.current.parameters[key] ?? fallback;
+    const id = lab.id;
+    const pv = (key: string, fallback: number) => state.current.parameters[key] ?? fallback;
     if (id === "resonance") {
       sphere(0.72, hotMat); ring(2.15, 0.012, 0x6c9dce, 0.22); ring(3.45, 0.012, 0x6c9dce, 0.22);
       const a = sphere(0.19), b = sphere(0.25, hotMat);
@@ -183,20 +185,20 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
       const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-5,0,2.1),new THREE.Vector3(-2.5,0,2.7),new THREE.Vector3(-0.9,0,1.1),new THREE.Vector3(0.1,0,-0.85),new THREE.Vector3(2.3,0,-2.5),new THREE.Vector3(5,0,-2.9)]);
       line(curve.getPoints(220),new THREE.LineBasicMaterial({color:0xffd18a,transparent:true,opacity:0.65}));
       const craft=sphere(0.085,new THREE.MeshBasicMaterial({color:0xffffff}));
-      moving.push((_t,p)=>craft.position.copy(curve.getPoint(THREE.MathUtils.smoothstep(p,0,1))));
+      moving.push((t,p)=>{const phase=(p*pv("speed",1))%1,point=curve.getPoint(THREE.MathUtils.smoothstep(phase,0,1));point.x+=.28*(pv("mass",1)-1)*Math.exp(-Math.pow((phase-.5)*5,2));point.y+=.12*(pv("mass",1)-1);craft.position.copy(point);});
     } else if (id === "roche") {
       const a=sphere(0.78,hotMat),b=sphere(0.55); ring(2.0,0.012,0x668bb5,0.22);
       const rocheGeometry=(stretch:number)=>{const g=new THREE.SphereGeometry(1,72,48);const pos=g.attributes.position as THREE.BufferAttribute;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),toward=(x+1)*.5;const lobe=1+stretch*toward;pos.setXYZ(i,x*1.22*lobe,y*.78*(1-.08*toward),z*.78*(1-.08*toward));}g.computeVertexNormals();return g;};
-      const lobeA=new THREE.Mesh(rocheGeometry(.18),new THREE.MeshPhysicalMaterial({color:0x7fc9ff,transparent:true,opacity:.12,roughness:.7,metalness:0,side:THREE.DoubleSide,depthWrite:false}));group.add(lobeA);
-      const lobeB=new THREE.Mesh(rocheGeometry(-.18),new THREE.MeshPhysicalMaterial({color:0xffc18b,transparent:true,opacity:.12,roughness:.7,metalness:0,side:THREE.DoubleSide,depthWrite:false}));lobeB.rotation.y=Math.PI;group.add(lobeB);
+      const lobeA=new THREE.Mesh(rocheGeometry(.18*pv("mass",1)/Math.max(.2,pv("mass",1)+1)),new THREE.MeshPhysicalMaterial({color:0x7fc9ff,transparent:true,opacity:.12,roughness:.7,metalness:0,side:THREE.DoubleSide,depthWrite:false}));group.add(lobeA);
+      const lobeB=new THREE.Mesh(rocheGeometry(-.18*pv("mass",1)/Math.max(.2,pv("mass",1)+1)),new THREE.MeshPhysicalMaterial({color:0xffc18b,transparent:true,opacity:.12,roughness:.7,metalness:0,side:THREE.DoubleSide,depthWrite:false}));lobeB.rotation.y=Math.PI;group.add(lobeB);
       const stream=pointCloud(low?240:650,new THREE.PointsMaterial({color:0xffc28b,size:0.045,transparent:true,opacity:0.85,depthWrite:false}));
-      moving.push(t=>{const q=t*0.34;a.position.set(-1.35*Math.cos(q),0,-1.35*Math.sin(q));b.position.set(1.35*Math.cos(q),0,1.35*Math.sin(q));lobeA.position.copy(a.position);lobeB.position.copy(b.position);for(let i=0;i<stream.pos.length/3;i++){const u=(i/(stream.pos.length/3)+t*.08)%1;stream.pos[i*3]=-0.55+u*1.3;stream.pos[i*3+1]=0.08*Math.sin(u*18+t);stream.pos[i*3+2]=0.08*Math.cos(u*14+t)*Math.sin(Math.PI*u);}stream.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{const q=t*.34*Math.sqrt(pv("mass",1)),sep=pv("distance",3)/3;a.position.set(-.675*sep*Math.cos(q),0,-.675*sep*Math.sin(q));b.position.set(.675*sep*Math.cos(q),0,.675*sep*Math.sin(q));lobeA.position.copy(a.position);lobeB.position.copy(b.position);for(let i=0;i<stream.pos.length/3;i++){const u=(i/(stream.pos.length/3)+t*.08)%1;stream.pos[i*3]=-0.55+u*1.3;stream.pos[i*3+1]=0.08*Math.sin(u*18+t);stream.pos[i*3+2]=0.08*Math.cos(u*14+t)*Math.sin(Math.PI*u);}stream.geo.attributes.position.needsUpdate=true;});
     } else if (id === "tidal") {
       const bh=sphere(.78,darkMat),star=sphere(.62,hotMat);
       const disk=ring(1.15,.075,0xff9b62,.58);disk.scale.set(1.45,.42,1.45);
       const innerDisk=ring(1.38,.035,0xffd2a0,.34);innerDisk.scale.set(1.55,.34,1.55);
       const debris=pointCloud(low?1300:3600,new THREE.PointsMaterial({color:0xffb77b,size:low?.025:.034,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));
-      moving.push((t,p)=>{const q=THREE.MathUtils.smoothstep(p,0.05,0.95);star.position.set(4.2-2.4*q,0,0);star.scale.set(1+q*.35,1-q*.48,1-q*.35);disk.rotation.z=t*.08;innerDisk.rotation.z=-t*.11;for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),age=THREE.MathUtils.clamp(u-q*.12,0,1),tail=1.05+age*5.4;debris.pos[i*3]=tail;debris.pos[i*3+1]=Math.sin(u*25+t*.18)*(.08+age*.38);debris.pos[i*3+2]=Math.cos(u*19+t*.13)*(.08+age*.3);}debris.geo.attributes.position.needsUpdate=true;});
+      moving.push((t,p)=>{const q=THREE.MathUtils.smoothstep(p,0.05,0.95),tidal=pv("mass",2)/Math.pow(pv("distance",1.2),3);star.position.set(4.2-2.4*q,0,0);star.scale.set(1+q*.35*tidal,1-q*.48*Math.min(1.5,tidal),1-q*.35*tidal);disk.rotation.z=t*.08;innerDisk.rotation.z=-t*.11;for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),age=THREE.MathUtils.clamp(u-q*.12,0,1),tail=1.05+age*5.4;debris.pos[i*3]=tail;debris.pos[i*3+1]=Math.sin(u*25+t*.18)*(.08+age*.38);debris.pos[i*3+2]=Math.cos(u*19+t*.13)*(.08+age*.3);}debris.geo.attributes.position.needsUpdate=true;});
     } else if (id === "reconnection") {
       // Antiparallel field lines form two magnetic lobes and an X-type current sheet.
       for(let k=0;k<14;k++){
@@ -213,8 +215,8 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
       moving.push(t=>{for(let i=0;i<upper.pos.length/3;i++){
         const x=((i%60)/59)*8-4,z=((Math.floor(i/60)%30)/29)*3.4-1.7,phase=1.25*x-.78*t*pv("speed",1)+.55*z;
         const roll=Math.sin(phase),vortex=Math.cos(phase);
-        upper.pos[i*3]=x+.12*vortex;upper.pos[i*3+1]=.34+.34*roll;upper.pos[i*3+2]=z+.18*Math.sin(phase*1.8);
-        lower.pos[i*3]=x-.12*vortex;lower.pos[i*3+1]=-.34+.34*roll;lower.pos[i*3+2]=z-.18*Math.sin(phase*1.8);
+        upper.pos[i*3]=x+.12*vortex;upper.pos[i*3+1]=.34+.34*roll/Math.sqrt(pv("density",1));upper.pos[i*3+2]=z+.18*Math.sin(phase*1.8);
+        lower.pos[i*3]=x-.12*vortex;lower.pos[i*3+1]=-.34+.34*roll*Math.sqrt(pv("density",1));lower.pos[i*3+2]=z-.18*Math.sin(phase*1.8);
       }upper.geo.attributes.position.needsUpdate=true;lower.geo.attributes.position.needsUpdate=true;});
     } else if (id === "rayleigh") {
       const base=pointCloud(low?900:2500,new THREE.PointsMaterial({color:0xffb477,size:low?.026:.034,transparent:true,opacity:.78,depthWrite:false}));
@@ -226,7 +228,7 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
     } else if (id === "mri") {
       const disk=pointCloud(low?850:2200,new THREE.PointsMaterial({color:0xffc28a,size:0.05,transparent:true,opacity:0.88,depthWrite:false}));
       for(let i=0;i<9;i++)ring(1.1+i*.38,.012,0x6886a9,.16);
-      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const r=1.15+(i%80)/80*3.2,a=i*2.399+t*.9*Math.sqrt(pv("mass",1))/Math.pow(r,.0+1.35)*pv("field",1);disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.sin(i*.31+t*1.2)*.055;disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const r=(1.15+(i%80)/80*3.2)*(1-.08*pv("accretion",1)*Math.min(1,Math.abs(Math.sin(t*.25)))),a=i*2.399+t*.9*Math.sqrt(pv("mass",1))/Math.pow(r,1.35)*pv("field",1);disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.sin(i*.31+t*1.2)*.055;disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
     } else if (id === "shock") {
       sphere(.22,hotMat);
       const front=new THREE.Mesh(new THREE.SphereGeometry(1,low?48:96,low?32:64),new THREE.MeshPhysicalMaterial({color:0xffa66e,roughness:.62,metalness:0,transparent:true,opacity:.075,side:THREE.BackSide,depthWrite:false}));
@@ -250,10 +252,10 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
       moving.push(t=>{const phi=t*.035*pv("rotation",1);for(let i=0;i<disk.pos.length/3;i++){const u=i/(disk.pos.length/3),r=.25+u*4.25,a=i*2.39996+t*.12*Math.sqrt(pv("mass",1)),elongation=1+.24*Math.cos(2*(a-phi));const x=Math.cos(a)*r*elongation,z=Math.sin(a)*r*(1-.12*Math.cos(2*(a-phi)));disk.pos[i*3]=x*Math.cos(phi)-z*Math.sin(phi);disk.pos[i*3+1]=Math.sin(a*2)*.035;disk.pos[i*3+2]=x*Math.sin(phi)+z*Math.cos(phi);}disk.geo.attributes.position.needsUpdate=true;bar.rotation.y=phi;});
     } else if (id === "streams") {
       sphere(.42,hotMat);const debris=pointCloud(low?800:2400,new THREE.PointsMaterial({color:0xb8d2f4,size:.045,transparent:true,opacity:.9,depthWrite:false}));
-      moving.push(t=>{for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),side=i%2?1:-1,tidal=Math.sqrt(pv("mass",1));debris.pos[i*3]=side*(.55+u*5.1*tidal);debris.pos[i*3+1]=Math.sin(u*9+t*.1)*(.08+u*.3);debris.pos[i*3+2]=Math.cos(u*7+t*.1)*(.08+u*.3);}debris.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),side=i%2?1:-1,tidal=Math.sqrt(pv("mass",1));debris.pos[i*3]=side*(.55+u*5.1*tidal*pv("speed",1));debris.pos[i*3+1]=Math.sin(u*9+t*.1)*(.08+u*.3);debris.pos[i*3+2]=Math.cos(u*7+t*.1)*(.08+u*.3);}debris.geo.attributes.position.needsUpdate=true;});
     } else if (id === "warp") {
       const disk=pointCloud(low?1300:3800,new THREE.PointsMaterial({color:0xaec8f2,size:.044,transparent:true,opacity:.9,depthWrite:false}));
-      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const u=i/(disk.pos.length/3),r=.25+Math.sqrt(u)*4.2,a=i*2.39996+t*.22;disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.pow(r/4.5,2)*.75*pv("strength",1)*Math.sin(a*.5+t*.12);disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const u=i/(disk.pos.length/3),r=.25+Math.sqrt(u)*4.2,a=i*2.39996+t*.22*Math.sqrt(pv("mass",1));disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.pow(r/4.5,2)*.75*pv("strength",1)*Math.sin(a*.5+t*.12);disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
     } else if (id === "protostar") {
       const proto=sphere(.55,hotMat),disk=ring(1.4,.08,0xffb77a,.45);disk.scale.set(1.8,.48,1.8);
       const cloud=pointCloud(low?1000:2800,new THREE.PointsMaterial({color:0xb8cbe0,size:.05,transparent:true,opacity:.75,depthWrite:false}));
@@ -273,10 +275,10 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
       sphere(1.5,new THREE.MeshPhysicalMaterial({color:0x8fcaff,transparent:true,opacity:.16,roughness:.2,metalness:.1}));
       const pts:THREE.Vector3[]=[];for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)for(let z=-5;z<=5;z++)if(x*x+y*y+z*z<=25)pts.push(new THREE.Vector3(x*.23,y*.23,z*.23));
       const crystal=pointCloud(pts.length,new THREE.PointsMaterial({color:0xd9f1ff,size:.075,transparent:true,opacity:.9,depthWrite:false}));pts.forEach((v,i)=>{crystal.pos[i*3]=v.x;crystal.pos[i*3+1]=v.y;crystal.pos[i*3+2]=v.z;});crystal.geo.attributes.position.needsUpdate=true;
-      moving.push((t,p)=>{group.rotation.y=t*.025;const q=THREE.MathUtils.smoothstep(p,.1,.9);(crystal.obj.material as THREE.PointsMaterial).opacity=.35+q*.6;});
+      moving.push((t,p)=>{group.rotation.y=t*.025;const q=THREE.MathUtils.smoothstep(p,.1,.9)*pv("density",1)/Math.max(.2,pv("temperature",1));(crystal.obj.material as THREE.PointsMaterial).opacity=THREE.MathUtils.clamp(.35+q*.6,.1,1);});
     } else if (id === "wind") {
       sphere(1.0,hotMat);const wind=pointCloud(low?1000:3000,new THREE.PointsMaterial({color:0xffd2a3,size:.045,transparent:true,opacity:.82,depthWrite:false}));
-      moving.push(t=>{for(let i=0;i<wind.pos.length/3;i++){const u=(i/(wind.pos.length/3)+t*.035)%1,a=i*2.39996;const r=1.15+u*4.5*pv("speed",1);wind.pos[i*3]=Math.cos(a)*r;wind.pos[i*3+1]=Math.sin(a*1.7+t)*r*.18;wind.pos[i*3+2]=Math.sin(a)*r;}wind.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<wind.pos.length/3;i++){const u=(i/(wind.pos.length/3)+t*.035*pv("mass",1))%1,a=i*2.39996;const r=1.15+u*4.5*pv("speed",1);wind.pos[i*3]=Math.cos(a)*r;wind.pos[i*3+1]=Math.sin(a*1.7+t)*r*.18;wind.pos[i*3+2]=Math.sin(a)*r;}wind.geo.attributes.position.needsUpdate=true;});
     } else if (id === "starquake") {
       const star=sphere(1.45,new THREE.MeshPhysicalMaterial({color:0x9dcfff,emissive:0x183f9a,emissiveIntensity:.35,roughness:.24}));
       const cracks:THREE.Line[]=[];for(let i=0;i<12;i++){const a=i*Math.PI/6;cracks.push(path(u=>new THREE.Vector3(Math.cos(a)*1.45*Math.cos(u*1.1),Math.sin(u*1.1)*1.45,Math.sin(a)*1.45*Math.cos(u*1.1)),70));}
@@ -297,8 +299,8 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
       const shells=[1.5,1.15,.72].map((r,i)=>sphere(r,new THREE.MeshPhysicalMaterial({color:[0x9ddcff,0x557bb8,0x23375d][i],transparent:true,opacity:.2+i*.08,roughness:.25,side:THREE.DoubleSide})));
       moving.push((t,p)=>{const heat=pv("temperature",1)*(1-THREE.MathUtils.smoothstep(p,0,1))/Math.sqrt(pv("mass",1));(shells[0].material as THREE.MeshPhysicalMaterial).emissive.setRGB(.05+.35*heat,.08+.5*heat,.12+.7*heat);});
     } else if (id === "interior") {
-      sphere(1.55,new THREE.MeshPhysicalMaterial({color:0x4976b8,transparent:true,opacity:.22,side:THREE.DoubleSide}));
-      sphere(1.12,new THREE.MeshPhysicalMaterial({color:0x8ebce8,transparent:true,opacity:.32,side:THREE.DoubleSide}));
+      sphere(1.55*Math.pow(pv("mass",1.4)/1.4,.12),new THREE.MeshPhysicalMaterial({color:0x4976b8,transparent:true,opacity:.22,side:THREE.DoubleSide}));
+      sphere(1.12*Math.pow(pv("density",1),.08),new THREE.MeshPhysicalMaterial({color:0x8ebce8,transparent:true,opacity:.32,side:THREE.DoubleSide}));
       sphere(.68,new THREE.MeshPhysicalMaterial({color:0xe0a1a0,transparent:true,opacity:.75,roughness:.3}));
       const cut=new THREE.Mesh(new THREE.CircleGeometry(1.58,64),new THREE.MeshBasicMaterial({color:0x02050b,side:THREE.DoubleSide}));cut.position.z=1.58;group.add(cut);
     }
@@ -351,7 +353,8 @@ export function ExtendedLabsPage() {
   const [selected,setSelected]=useState(LABS[0].id);
   const [progress,setProgress]=useState(0);
   
-  const [showLines,setShowLines]=useState(true);\n  const [parameters,setParameters]=useState<Record<string,number>>(()=>Object.fromEntries(LABS.flatMap(x=>(PARAMS[x.id]??[]).map(p=>[x.id+":"+p.key,p.value]))));
+  const [showLines,setShowLines]=useState(true);
+  const [parameters,setParameters]=useState<Record<string,number>>(()=>Object.fromEntries(LABS.flatMap(x=>(PARAMS[x.id]??[]).map(p=>[x.id+":"+p.key,p.value]))));
   useEffect(()=>{const id=window.setInterval(()=>setProgress(v=>(v+0.002)%1),80);return()=>window.clearInterval(id);},[]);
 
   const lab=useMemo(()=>LABS.find(x=>x.id===selected)??LABS[0],[selected]);
