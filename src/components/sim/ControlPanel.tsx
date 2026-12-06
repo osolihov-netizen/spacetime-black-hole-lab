@@ -24,6 +24,7 @@ export function ControlPanel({ className = "" }: { className?: string }) {
         <h2 className="label-caps text-primary">Управление</h2>
         <div className="flex gap-1.5">
           <button
+            type="button"
             onClick={() => simStore.set({ paused: !p.paused })}
             aria-label={p.paused ? "Возобновить симуляцию" : "Приостановить симуляцию"}
             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-glass-border bg-primary/10 px-2.5 text-xs text-primary transition-colors hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-ring"
