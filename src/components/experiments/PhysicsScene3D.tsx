@@ -595,7 +595,7 @@ export function PhysicsScene3D({
 
       // Ejecta is concentrated around the orbital plane; a small polar component
       // represents the faster, lower-mass outflow.
-      const ejectaCount = isLowMemory ? 2400 : 18000;
+      const ejectaCount = isLowMemory ? 5200 : 30000;
       const ejectaPositions = new Float32Array(ejectaCount * 3);
       const ejectaDirections = new Float32Array(ejectaCount * 3);
       const ejectaAngles = new Float32Array(ejectaCount);
@@ -612,7 +612,7 @@ export function PhysicsScene3D({
         // Most mass follows two broad, asymmetric equatorial tidal tails;
         // a smaller fraction forms a diffuse shock fan and a narrow polar wind.
         const angle = component === 0
-          ? arm + (Math.random() - 0.5) * (0.52 + Math.random() * 0.72)
+          ? arm + (Math.random() - 0.5) * (0.9 + Math.random() * 1.1)
           : Math.random() * Math.PI * 2;
         const y = component === 2
           ? (Math.random() < 0.5 ? -1 : 1) * (0.78 + Math.random() * 0.20)
@@ -643,7 +643,7 @@ export function PhysicsScene3D({
       const ejectaGeometry = new THREE.BufferGeometry();
       ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
       ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
-      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.085 : 0.105, transparent: true, opacity: 0, alphaTest: 0.008, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.115 : 0.15, transparent: true, opacity: 0, alphaTest: 0.008, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
@@ -732,33 +732,38 @@ export function PhysicsScene3D({
         }
         (bridgeGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-        // Gravitational radiation is produced throughout the inspiral and
-        // becomes strongest near coalescence. A travelling quadrupolar wave
-        // moves out through the grid; the deformation weakens with distance.
-        const waveProgress = THREE.MathUtils.smoothstep(p, 0.025, 0.98);
-        const waveRadius = waveProgress * 11.7;
-        const wavePhase = Math.min(p, 0.82) * Math.PI * 13.2;
-        const waveStrength = THREE.MathUtils.smoothstep(p, 0.04, 0.72);
+        // Persistent spacetime curvature follows each neutron star around its orbit.
+        // On top of those moving gravity wells, a separate quadrupolar gravitational
+        // wave train propagates outwards continuously (not as decorative orbiting rings).
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
+        const orbitalWavePhase = 2 * angle;
+        const waveActivity = 0.62 + 0.38 * THREE.MathUtils.smoothstep(p, 0.28, 0.78);
         for (let v = 0; v < gridVertexCount; v++) {
           const x = gridBaseX[v], z = gridBaseZ[v];
+          const dxA = x - starA.position.x, dzA = z - starA.position.z;
+          const dxB = x - starB.position.x, dzB = z - starB.position.z;
+          const rA2 = dxA * dxA + dzA * dzA;
+          const rB2 = dxB * dxB + dzB * dzB;
+          // Smooth local wells: the fabric remains curved even before the merger
+          // and each depression is centred directly beneath its moving star.
+          const gravityWellA = -1.12 * Math.exp(-rA2 / 1.65);
+          const gravityWellB = -1.08 * Math.exp(-rB2 / 1.55);
           const radius = Math.sqrt(x * x + z * z);
-          const distance = radius - waveRadius;
           const theta = Math.atan2(z, x);
-          const quadrupole = Math.cos(2 * theta - wavePhase);
-          // The leading edge advances radially; several crests remain behind it
-          // as a weakening, physically legible deformation of the fabric.
-          const passedFront = THREE.MathUtils.smoothstep(waveRadius + 0.85 - radius, 0, 1.35);
-          const radialDecay = 1 / Math.sqrt(1 + radius * 0.24);
-          const carrier = Math.sin(distance * 5.1) + 0.18 * Math.sin(distance * 10.2 + 0.6);
-          const strain = passedFront * radialDecay * carrier * quadrupole * waveStrength * 0.42;
-          gridPositions.setY(v, strain);
+          const quadrupole = Math.cos(2 * theta - orbitalWavePhase);
+          // Outward-moving crests: sin(k r - omega t), with the binary's
+          // time-varying quadrupole pattern and a gradual falloff with distance.
+          const radialDecay = 1 / Math.sqrt(1 + radius * 0.22);
+          const carrier = Math.sin(radius * 4.35 - t * 5.4) + 0.22 * Math.sin(radius * 8.7 - t * 10.8 + 0.5);
+          const waveStrain = carrier * quadrupole * radialDecay * waveActivity * 0.27;
+          gridPositions.setY(v, gravityWellA + gravityWellB + waveStrain);
         }
         gridPositions.needsUpdate = true;
-        gridMaterial.opacity = 0.34 + waveStrength * 0.2;
+        gridMaterial.opacity = 0.52 + waveActivity * 0.12;
 
-        const ejectaAge = Math.max(0, p - 0.73);
-        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
+        const ejectaAge = Math.max(0, p - 0.69);
+        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.68, 0.82);
+        const ejectaExpansion = 2.65;
         ejectaMaterial.opacity = ejectaStrength * 0.98;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
@@ -775,7 +780,7 @@ export function PhysicsScene3D({
             // Two long tidal arms: spiral, clumpy and concentrated near the orbital plane,
             // rather than a uniformly expanding spherical particle shell.
             const armFan = 1 + 0.18 * Math.sin(angle0 * 7 + phase) + 0.12 * Math.cos(angle0 * 13 - phase);
-            const r = age * clump * armFan;
+            const r = age * clump * armFan * ejectaExpansion;
             const vertical = ejectaVertical[i] * (0.7 + age * 0.13) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.10;
             ejectaPositions[i * 3] = Math.cos(angle) * r * flutter;
             ejectaPositions[i * 3 + 1] = vertical * r * 0.55;
@@ -783,7 +788,7 @@ export function PhysicsScene3D({
           } else if (component === 1) {
             // Shock-heated dynamical ejecta: a broad, lopsided fan with turbulent fragments.
             const bias = 1 + 0.38 * Math.cos(angle0 - 0.62) + 0.16 * Math.sin(angle0 * 3 + phase);
-            const r = age * clump * Math.max(0.35, bias);
+            const r = age * clump * Math.max(0.35, bias) * ejectaExpansion;
             ejectaPositions[i * 3] = Math.cos(angle) * r * flutter;
             ejectaPositions[i * 3 + 1] = (ejectaVertical[i] * r * (1 + asymmetry * 0.7) + Math.sin(phase + t * 1.6) * ejectaAge * 0.16) * flutter;
             ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * flutter;
@@ -792,7 +797,7 @@ export function PhysicsScene3D({
             const sign = Math.sign(ejectaVertical[i]) || 1;
             const spread = 0.045 + age * 0.075;
             ejectaPositions[i * 3] = Math.cos(angle0 + phase * 0.08) * spread * (1 + 0.3 * Math.sin(t + phase));
-            ejectaPositions[i * 3 + 1] = sign * (0.55 + age * 1.15);
+            ejectaPositions[i * 3 + 1] = sign * (0.55 + age * 1.15) * ejectaExpansion;
             ejectaPositions[i * 3 + 2] = Math.sin(angle0 + phase * 0.08) * spread;
           }
         }
@@ -816,7 +821,9 @@ export function PhysicsScene3D({
         accretionDisk.scale.setScalar(0.55 + remnantPhase * 0.8);
         mergerLight.intensity = 62 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
       });
-      camera.position.set(0, 5.4, 12.6);
+      camera.fov = 48;
+      camera.updateProjectionMatrix();
+      camera.position.set(0, 8.2, 20.5);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
       const isKilonova = variant === "kilonova";
