@@ -1795,12 +1795,33 @@ export function PhysicsScene3D({
       cloud.frustumCulled = false;
       scene.add(cloud);
 
+      // Ballistic-looking tidal trajectory: material leaves the star's inner
+      // hemisphere, falls toward periapsis, then sweeps around the hole. The
+      // stream never interpolates through the horizon.
       const streamPoint = (u: number, p: number) => {
-        const approach = new THREE.Vector3(-5.55 + 4.25 * u, 0.16 + 0.2 * Math.sin(u * Math.PI * 1.25), 0.035 * Math.sin(u * 7));
-        const angle = -0.15 - u * 2.45;
-        const radius = 1.0 + 1.85 * (1 - u);
-        const wrapped = new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.82, 0.12 * Math.sin(u * 8));
-        return approach.lerp(wrapped, THREE.MathUtils.smoothstep(p, 0.56, 0.92));
+        const starX = -5.55 + 3.75 * THREE.MathUtils.smoothstep(p, 0.02, 0.78);
+        const starY = 0.16 + 0.22 * Math.sin(p * Math.PI * 1.25);
+        const feed = THREE.MathUtils.smoothstep(p, 0.18, 0.62);
+        const entryX = starX + 0.34;
+        const entryY = starY;
+        const join = 0.38;
+        if (u < join) {
+          const q = u / join;
+          const eased = q * q * (3 - 2 * q);
+          return new THREE.Vector3(
+            THREE.MathUtils.lerp(entryX, -1.12, eased),
+            THREE.MathUtils.lerp(entryY, 0, eased) + Math.sin(q * Math.PI) * 0.045,
+            Math.sin(q * Math.PI * 2) * 0.035
+          );
+        }
+        const q = (u - join) / (1 - join);
+        const theta = Math.PI + q * 2.28;
+        const radius = 1.16 + 0.16 * Math.sin(q * Math.PI);
+        return new THREE.Vector3(
+          Math.cos(theta) * radius,
+          Math.sin(theta) * radius * 0.72,
+          0.10 * Math.sin(q * 7.5)
+        );
       };
 
       animated.push((t) => {
@@ -1809,15 +1830,23 @@ export function PhysicsScene3D({
         const wrap = THREE.MathUtils.smoothstep(p, 0.48, 0.9);
         const diskGrowth = THREE.MathUtils.smoothstep(p, 0.58, 0.96);
 
-        // Keep the stellar photosphere genuinely spherical: tidal debris is
-        // carried by the dense plasma field below, never by stretching a rubbery mesh.
-        star.position.set(-5.55 + 3.75 * THREE.MathUtils.smoothstep(p, 0.02, 0.78), 0.16 + 0.22 * Math.sin(p * Math.PI * 1.25), 0);
-        star.rotation.z = -0.025 - p * 0.08;
+        // Tidal deformation acts on the star itself: the hemisphere facing
+        // the black hole is pulled into a neck and a narrow leading tongue,
+        // while the dense central core remains rounded instead of becoming rubber.
+        const starX = -5.55 + 3.75 * THREE.MathUtils.smoothstep(p, 0.02, 0.78);
+        const starY = 0.16 + 0.22 * Math.sin(p * Math.PI * 1.25);
+        star.position.set(starX, starY, 0);
+        star.rotation.z = -0.025 - p * 0.11;
         const attr = starGeometry.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < attr.count; i++) {
           const x = starBase[i * 3]!, y = starBase[i * 3 + 1]!, z = starBase[i * 3 + 2]!;
-          const turbulence = stretch * 0.006 * Math.sin(x * 31 + y * 24 + z * 19 + t * 2.1);
-          attr.setXYZ(i, x + turbulence, y + turbulence * 0.35, z - turbulence * 0.25);
+          const axial = x / starRadius;
+          const near = Math.pow(THREE.MathUtils.smoothstep(axial, -0.18, 0.98), 2.15);
+          const far = Math.pow(THREE.MathUtils.smoothstep(-axial, 0.35, 1), 2.0);
+          const pull = stretch * near * 0.92 - stretch * far * 0.12;
+          const neck = 1 - stretch * near * 0.52;
+          const ripple = stretch * 0.012 * Math.sin(axial * 22 + y * 18 + z * 15 + t * 2.4);
+          attr.setXYZ(i, x + pull + ripple, y * neck + ripple * 0.28, z * neck - ripple * 0.2);
         }
         attr.needsUpdate = true;
         starGeometry.computeVertexNormals();
@@ -1842,24 +1871,29 @@ export function PhysicsScene3D({
         for (let i = 0; i < debrisCount; i++) {
           const u = (debrisPhase[i]! + t * 0.018) % 1;
           const q = streamPoint(u, p);
-          const width = 0.012 + 0.075 * u;
+          const width = 0.018 + 0.12 * Math.sin(Math.PI * u) * (0.35 + wrap);
           const side = debrisSide[i]!;
-          debrisPositions[i * 3] = q.x;
-          debrisPositions[i * 3 + 1] = q.y + side * width;
-          debrisPositions[i * 3 + 2] = q.z + Math.sin(u * 19 + t + side * 3) * width;
+          const twist = u * 18 + t * 0.8 + side * 4;
+          debrisPositions[i * 3] = q.x + Math.cos(twist) * width * side * 0.32;
+          debrisPositions[i * 3 + 1] = q.y + side * width + Math.sin(twist) * width * 0.24;
+          debrisPositions[i * 3 + 2] = q.z + Math.sin(twist * 0.7) * width * 0.72;
         }
         debrisGeo.attributes.position.needsUpdate = true;
         debrisMaterial.opacity = 0.12 + wrap * 0.78;
 
         const axis = -0.58, ca = Math.cos(axis), sa = Math.sin(axis);
         for (let i = 0; i < cloudCount; i++) {
-          const u = (cloudPhase[i]! + t * 0.006) % 1;
-          const along = (u - 0.5) * (3.0 + diskGrowth * 8.2);
-          const width = 0.18 + diskGrowth * 0.62;
-          const side = cloudSide[i]! * width * (0.25 + 0.75 * Math.sin(u * Math.PI));
-          cloudPositions[i * 3] = along * ca - side * sa;
-          cloudPositions[i * 3 + 1] = along * sa + side * ca;
-          cloudPositions[i * 3 + 2] = Math.sin(u * 28 + t * 0.34) * (0.12 + diskGrowth * 0.28);
+          const phase = (cloudPhase[i]! + t * (0.0025 + 0.0035 / (0.35 + cloudSide[i]! * 0.5 + 0.6))) % 1;
+          const radius = 1.05 + phase * (1.15 + diskGrowth * 3.25);
+          const angle = phase * Math.PI * 2 + cloudSide[i]! * 0.7 + t * (0.08 + 0.12 / radius);
+          const clump = 0.72 + 0.28 * Math.sin(phase * 31 + cloudSide[i]! * 13);
+          const radialJitter = cloudSide[i]! * (0.06 + diskGrowth * 0.16);
+          const x = Math.cos(angle) * (radius + radialJitter) * clump;
+          const y = Math.sin(angle) * (radius + radialJitter) * 0.42 * clump;
+          const z = Math.sin(angle * 2.1 + t * 0.6 + cloudSide[i] * 5) * (0.07 + diskGrowth * 0.24);
+          cloudPositions[i * 3] = x * ca - y * sa;
+          cloudPositions[i * 3 + 1] = x * sa + y * ca;
+          cloudPositions[i * 3 + 2] = z;
         }
         cloudGeo.attributes.position.needsUpdate = true;
         cloudMaterial.opacity = diskGrowth * 0.32;
