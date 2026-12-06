@@ -564,7 +564,7 @@ export function PhysicsScene3D({
 
       // Ejecta is concentrated around the orbital plane; a small polar component
       // represents the faster, lower-mass outflow.
-      const ejectaCount = isLowMemory ? 700 : 3000;
+      const ejectaCount = isLowMemory ? 2400 : 18000;
       const ejectaPositions = new Float32Array(ejectaCount * 3);
       const ejectaDirections = new Float32Array(ejectaCount * 3);
       const ejectaAngles = new Float32Array(ejectaCount);
@@ -573,9 +573,9 @@ export function PhysicsScene3D({
       const ejectaSpeeds = new Float32Array(ejectaCount);
       const ejectaPhases = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
-        const polar = i >= Math.floor(ejectaCount * 0.86);
+        const polar = Math.random() < 0.18;
         const angle = Math.random() * Math.PI * 2;
-        const y = polar ? (Math.random() < 0.5 ? -1 : 1) * (0.78 + Math.random() * 0.2) : (Math.random() - 0.5) * 0.12;
+        const y = polar ? (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.4) : (Math.random() - 0.5) * (0.10 + Math.random() * 0.34);
         ejectaAngles[i] = angle;
         ejectaVertical[i] = y;
         ejectaPolar[i] = polar ? 1 : 0;
@@ -583,18 +583,18 @@ export function PhysicsScene3D({
         ejectaDirections[i * 3] = Math.cos(angle) * planar;
         ejectaDirections[i * 3 + 1] = y;
         ejectaDirections[i * 3 + 2] = Math.sin(angle) * planar;
-        ejectaSpeeds[i] = polar ? 3.6 + Math.random() * 3.2 : 1.0 + Math.random() * 2.8;
+        ejectaSpeeds[i] = polar ? 3.2 + Math.random() * 4.4 : 1.3 + Math.random() * 3.8;
         ejectaPhases[i] = Math.random() * Math.PI * 2;
       }
       const ejectaColors = new Float32Array(ejectaCount * 3);
       for (let i = 0; i < ejectaCount; i++) {
-        const color = new THREE.Color().setHSL(ejectaPolar[i] ? 0.58 + Math.random() * 0.08 : 0.69 + Math.random() * 0.2, 0.72, 0.62 + Math.random() * 0.22);
+        const color = new THREE.Color().setHSL(ejectaPolar[i] ? 0.53 + Math.random() * 0.10 : 0.025 + Math.random() * 0.105, ejectaPolar[i] ? 0.58 : 0.86, 0.58 + Math.random() * 0.30);
         ejectaColors[i * 3] = color.r; ejectaColors[i * 3 + 1] = color.g; ejectaColors[i * 3 + 2] = color.b;
       }
       const ejectaGeometry = new THREE.BufferGeometry();
       ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
       ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
-      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.11 : 0.14, transparent: true, opacity: 0, alphaTest: 0.015, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.085 : 0.105, transparent: true, opacity: 0, alphaTest: 0.008, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
@@ -609,8 +609,9 @@ export function PhysicsScene3D({
           fragmentShader: "uniform float uTime; uniform float uOpacity; varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.35); float turbulence=.55+.45*sin(vPos.y*31.0+uTime*5.5+sin(vPos.x*23.0-uTime*1.7)*2.5); float filaments=.5+.5*sin(vPos.z*47.0-uTime*4.0+sin(vPos.y*19.0)*2.0); vec3 c=mix(vec3(.12,.38,1.0),vec3(1.0,.76,.98),turbulence*.7+filaments*.3); gl_FragColor=vec4(c,rim*uOpacity*turbulence); }"
         })
       );
-      scene.add(shockShell);
-      const shockRing = ring(1, 0.055, 0xd8baff, 0);
+      // Avoid a continuous spherical shock wall: ejecta is rendered as discrete, turbulent matter parcels.
+      shockShell.visible = false;
+      const shockRing = ring(1, 0.055, 0xffc7a2, 0);
       shockRing.rotation.x = Math.PI / 2;
       const flareCore = new THREE.Mesh(
         new THREE.SphereGeometry(0.9, isLowMemory ? 40 : 88, isLowMemory ? 28 : 56),
@@ -698,22 +699,25 @@ export function PhysicsScene3D({
           ejectaDirections[i * 3] = Math.cos(angle0) * planar0 * directionalBias;
           ejectaDirections[i * 3 + 1] = y0;
           ejectaDirections[i * 3 + 2] = Math.sin(angle0) * planar0 * directionalBias;
-          const age = ejectaAge * ejectaSpeeds[i] * 4.2;
-          const flutter = 0.94 + 0.06 * Math.sin(t * 2.2 + ejectaPhases[i]);
-          ejectaPositions[i * 3] = ejectaDirections[i * 3] * age * flutter;
-          ejectaPositions[i * 3 + 1] = ejectaDirections[i * 3 + 1] * age * flutter;
-          ejectaPositions[i * 3 + 2] = ejectaDirections[i * 3 + 2] * age * flutter;
+          const age = ejectaAge * ejectaSpeeds[i] * 4.8;
+          const phase = ejectaPhases[i];
+          const flutter = 0.90 + 0.10 * Math.sin(t * 2.8 + phase);
+          const swirl = Math.sin(phase + t * 1.15) * ejectaAge * (ejectaPolar[i] ? 0.16 : 0.34);
+          const clump = 1 + 0.12 * Math.sin(ejectaAngles[i] * 7 + phase * 0.7);
+          ejectaPositions[i * 3] = (ejectaDirections[i * 3] * age * clump - Math.sin(ejectaAngles[i]) * swirl) * flutter;
+          ejectaPositions[i * 3 + 1] = (ejectaDirections[i * 3 + 1] * age * clump + Math.sin(phase * 1.7 + t) * ejectaAge * 0.11) * flutter;
+          ejectaPositions[i * 3 + 2] = (ejectaDirections[i * 3 + 2] * age * clump + Math.cos(ejectaAngles[i]) * swirl) * flutter;
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
         const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.79) * (1 - THREE.MathUtils.smoothstep(p, 0.86, 0.98));
         const shellRadius = 0.65 + THREE.MathUtils.smoothstep(p, 0.70, 0.91) * 5.8;
-        shockShell.scale.set(shellRadius, shellRadius * 0.82, shellRadius);
+        shockShell.visible = false;
         (shockShell.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
-        (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = flare * 0.78;
-        shockRing.scale.setScalar(0.45 + flare * 3.1);
-        (shockRing.material as THREE.MeshBasicMaterial).opacity = flare * 0.8;
-        flareCore.scale.setScalar(0.12 + flare * 1.9);
-        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.72;
+        (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0;
+        shockRing.scale.setScalar(0.45 + flare * 2.2);
+        (shockRing.material as THREE.MeshBasicMaterial).opacity = flare * 0.22;
+        flareCore.scale.setScalar(0.12 + flare * 2.35);
+        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.95;
         remnant.scale.setScalar(0.001 + remnantPhase * 1.08);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
