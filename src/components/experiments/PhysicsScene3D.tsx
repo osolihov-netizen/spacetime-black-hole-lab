@@ -1834,7 +1834,7 @@ export function PhysicsScene3D({
         const shockOn = THREE.MathUtils.smoothstep(p, 0.48, 0.78);
         const outflowOn = THREE.MathUtils.smoothstep(p, 0.58, 0.9);
 
-        // The star is stretched along the radial direction and compressed transversely.
+        // The star keeps a rounded core while its black-hole-facing side is drawn into the stream.
         const centerX = -5.55 + encounter * 2.75;
         const attr = starGeometry.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < attr.count; i++) {
@@ -1943,7 +1943,7 @@ export function PhysicsScene3D({
 
     if (overviewRaymarch) { camera.fov = 2 * Math.atan(0.9) * 180 / Math.PI; camera.updateProjectionMatrix(); }
 
-    let dragging = false, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
+    let dragging = false, lastX = 0, lastY = 0, yaw = Math.atan2(camera.position.x, camera.position.z), pitch = 0;
     let cameraRadius = camera.position.length();
     const basePhi = Math.acos(THREE.MathUtils.clamp(camera.position.y / cameraRadius, -1, 1));
     const activePointers = new Map<number, { x: number; y: number }>();
@@ -2072,7 +2072,7 @@ export function PhysicsScene3D({
       renderer.domElement.removeEventListener("pointercancel", pointerUp);
       renderer.domElement.removeEventListener("wheel", wheel);
       scene.traverse(object => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points || object instanceof THREE.Sprite) {
           object.geometry?.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach(material => material?.dispose());
