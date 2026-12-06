@@ -1819,49 +1819,6 @@ export function PhysicsScene3D({
       debris.frustumCulled = false;
       scene.add(debris);
 
-      // A broad, delayed outflow represents shock-heated material around the
-      // encounter. It expands from the stream-collision region, not the horizon.
-      const outflowCount = isLowMemory ? 900 : 3600;
-      const outflowPositions = new Float32Array(outflowCount * 3);
-      const outflowDirections = new Float32Array(outflowCount * 3);
-      const outflowPhase = new Float32Array(outflowCount);
-      const outflowGeo = new THREE.BufferGeometry();
-      for (let i = 0; i < outflowCount; i++) {
-        const azimuth = Math.random() * Math.PI * 2;
-        const elevation = (Math.random() - 0.5) * 1.45;
-        outflowDirections[i * 3] = Math.cos(azimuth) * Math.cos(elevation);
-        outflowDirections[i * 3 + 1] = Math.sin(elevation);
-        outflowDirections[i * 3 + 2] = Math.sin(azimuth) * Math.cos(elevation);
-        outflowPhase[i] = Math.random();
-      }
-      outflowGeo.setAttribute("position", new THREE.BufferAttribute(outflowPositions, 3));
-      const outflowMaterial = new THREE.PointsMaterial({
-        color: 0xff9860, map: glowTexture, size: isLowMemory ? 0.06 : 0.046,
-        transparent: true, opacity: 0, alphaTest: 0.01,
-        blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
-      });
-      const outflow = new THREE.Points(outflowGeo, outflowMaterial);
-      outflow.frustumCulled = false;
-      scene.add(outflow);
-
-      const shockSegments = 150;
-      const shockPositions = new Float32Array(shockSegments * 3);
-      const shockGeo = new THREE.BufferGeometry();
-      shockGeo.setAttribute("position", new THREE.BufferAttribute(shockPositions, 3));
-      const shock = new THREE.Line(
-        shockGeo,
-        new THREE.LineBasicMaterial({
-          color: 0xffe2b4, transparent: true, opacity: 0,
-          blending: THREE.AdditiveBlending, depthWrite: false
-        })
-      );
-      shock.frustumCulled = false;
-      scene.add(shock);
-      const shockGlow = point(0xffa45c, 0, 16);
-      shockGlow.position.set(periapsis, 0, 0);
-      const outflowGlow = point(0xff673b, 0, 22);
-      outflowGlow.position.set(periapsis, 0, 0);
-
       const radialAxis = new THREE.Vector3(1, 0, 0);
       const inward = new THREE.Vector3();
       animated.push((t) => {
@@ -1869,8 +1826,7 @@ export function PhysicsScene3D({
         const strength = THREE.MathUtils.smoothstep(p, 0.05, 0.82);
         const encounter = THREE.MathUtils.smoothstep(p, 0.08, 0.72);
         const streamOn = THREE.MathUtils.smoothstep(p, 0.14, 0.48);
-        const shockOn = THREE.MathUtils.smoothstep(p, 0.46, 0.78);
-        const outflowOn = THREE.MathUtils.smoothstep(p, 0.58, 0.92);
+        
 
         // The star follows a curved, near-parabolic approach rather than sliding
         // straight at the horizon. Its local +X axis always points toward the hole.
@@ -1909,7 +1865,7 @@ export function PhysicsScene3D({
 
         // Bound and unbound streams follow different eccentricities and wrap
         // around the encounter on distinct, non-intersecting orbital tracks.
-        for (let branch = 0; branch < 2; branch++) {
+        for (let branch = 0; branch < 1; branch++) {
           const positions = streamBuffers[branch]!;
           const eccentricityValue = branch === 0 ? 0.92 : 1.06;
           const thetaEnd = branch === 0 ? -2.05 : -1.82;
@@ -1922,13 +1878,13 @@ export function PhysicsScene3D({
             positions[i * 3 + 2] = (branch === 0 ? 0.12 : -0.14) + Math.sin(u * 17 + t * 0.7) * 0.025;
           }
           streamGeometries[branch]!.attributes.position.needsUpdate = true;
-          (streamLines[branch]!.material as THREE.LineBasicMaterial).opacity = streamOn * (branch === 0 ? 0.95 : 0.72);
+          (streamLines[branch]!.material as THREE.LineBasicMaterial).opacity = streamOn * 0.9;
         }
 
         // Particles travel along the same curved trajectories, with a finite
         // 3-D thickness. They do not cross the event horizon or teleport through it.
         for (let i = 0; i < debrisCount; i++) {
-          const branch = i % 2;
+          const branch = 0;
           const q = (debrisPhase[i]! / (Math.PI * 2) + t * 0.026) % 1;
           const eccentricityValue = branch === 0 ? 0.92 : 1.06;
           const thetaEnd = branch === 0 ? -2.05 : -1.82;
@@ -1943,35 +1899,9 @@ export function PhysicsScene3D({
         debrisGeo.attributes.position.needsUpdate = true;
         debrisMaterial.opacity = streamOn * 0.92;
 
-        // Shock-heated outflow expands from the stream-collision/pericentre zone.
-        for (let i = 0; i < outflowCount; i++) {
-          const age = THREE.MathUtils.clamp((p - 0.57) * 2.5 - outflowPhase[i]! * 0.2, 0, 1);
-          const speed = 0.62 + outflowPhase[i]! * 0.88;
-          const radius = 0.18 + age * speed * 5.0;
-          const turbulence = 1 + 0.045 * Math.sin(t * 2.2 + outflowPhase[i]! * 29);
-          outflowPositions[i * 3] = periapsis + outflowDirections[i * 3]! * radius * turbulence;
-          outflowPositions[i * 3 + 1] = outflowDirections[i * 3 + 1]! * radius + 0.06 * Math.sin(t + outflowPhase[i]! * 17);
-          outflowPositions[i * 3 + 2] = outflowDirections[i * 3 + 2]! * radius * turbulence;
-        }
-        outflowGeo.attributes.position.needsUpdate = true;
-        outflowMaterial.opacity = outflowOn * 0.58;
 
-        // A curved shock front forms where returning streams meet; it grows
-        // gradually and stays spatially separate from the event horizon.
-        for (let i = 0; i < shockSegments; i++) {
-          const u = i / (shockSegments - 1);
-          const angle = -1.18 + u * 2.36;
-          const radius = 0.82 + 0.44 * Math.sin(u * Math.PI) + 0.025 * Math.sin(u * 29 + t * 1.8);
-          shockPositions[i * 3] = periapsis + Math.cos(angle) * radius;
-          shockPositions[i * 3 + 1] = 0.08 + 0.22 * Math.sin(u * Math.PI) + 0.025 * Math.sin(u * 21 + t * 1.5);
-          shockPositions[i * 3 + 2] = Math.sin(angle) * radius;
-        }
-        shockGeo.attributes.position.needsUpdate = true;
-        (shock.material as THREE.LineBasicMaterial).opacity = shockOn * (0.38 + 0.24 * Math.sin(t * 2.7));
-        shockGlow.intensity = shockOn * 20;
-        outflowGlow.intensity = outflowOn * 15;
       });
-      camera.position.set(-0.7, 4.7, 13.8);
+      camera.position.set(-0.7, 1.65, 14.8);
     }
 
     if (overviewRaymarch) { camera.fov = 2 * Math.atan(0.9) * 180 / Math.PI; camera.updateProjectionMatrix(); }
