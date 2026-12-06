@@ -787,56 +787,78 @@ export function PhysicsScene3D({
         gridPositions.needsUpdate = true;
         gridMaterial.opacity = 0.48 + waveActivity * 0.16;
 
-        // Normalize the expansion clock across the merger-to-kilonova interval.
-        // The outer plume reaches roughly 10–19 scene units: large in-frame,
-        // rather than being thrown tens of units beyond the camera.
-        const ejectaAge = THREE.MathUtils.smoothstep(p, 0.67, 0.94);
-        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.66, 0.79);
-        // The ejecta keeps accelerating/expanding after launch instead of freezing
-        // into a static cloud as soon as the progress slider reaches the final phase.
-        const ejectaExpansion = 0.78 + 0.38 * (1 - Math.exp(-Math.max(0, t - 0.45) * 0.24));
-        ejectaMaterial.opacity = ejectaStrength * 0.98;
+        // Kilonova detonation: a sudden, centre-originating 3-D launch.
+        // This is deliberately not a spherical shell: the shock-heated debris
+        // breaks into broad asymmetric plumes, turbulent filaments and knots,
+        // while tidal arms and the fast polar component remain distinct.
+        const launch = THREE.MathUtils.smoothstep(p, 0.715, 0.805);
+        const ejectaAge = THREE.MathUtils.clamp((p - 0.715) / 0.285, 0, 1);
+        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.70, 0.78);
+        const expansionClock = launch * (1.0 + Math.max(0, t - 0.3) * 0.34);
+        ejectaMaterial.opacity = ejectaStrength * 1.0;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
           const component = ejectaComponent[i];
-          const phase = ejectaPhases[i];
-          const angle0 = ejectaAngles[i];
-          const age = ejectaAge * ejectaSpeeds[i];
-          const flutter = 0.84 + 0.16 * Math.sin(t * (2.1 + component * 0.7) + phase);
-          const clump = 1 + 0.22 * Math.sin(angle0 * 5.0 + phase * 0.7) + 0.12 * Math.sin(angle0 * 11.0 - phase * 0.4);
-          const twist = (component === 0 ? 1.35 : component === 1 ? 0.42 : 0.10) * Math.sqrt(Math.max(0, ejectaAge));
+          const seed = ejectaPhases[i];
+          const baseAngle = ejectaAngles[i];
+          const speed = ejectaSpeeds[i];
+          const age = expansionClock * speed;
           const armDirection = ejectaArm[i] === 0 ? 1 : -1;
-          const angle = angle0 + armDirection * twist * (0.45 + ejectaAge * 2.1) + 0.10 * Math.sin(phase + t * 0.22);
+          const clump = 1
+            + 0.26 * Math.sin(baseAngle * 6.0 + seed * 0.8)
+            + 0.18 * Math.sin(baseAngle * 13.0 - seed * 0.55)
+            + 0.10 * Math.cos(seed * 2.7 + baseAngle * 19.0);
+          const turbulenceA = Math.sin(seed * 3.1 + t * 2.8 + age * 1.7);
+          const turbulenceB = Math.cos(seed * 1.9 - t * 2.1 + age * 2.4);
+          const turbulenceC = Math.sin(baseAngle * 9.0 + seed + t * 1.4);
+          const twist = (component === 0 ? 1.55 : component === 1 ? 0.72 : 0.16)
+            * Math.sqrt(Math.max(0, ejectaAge));
+          const angle = baseAngle + armDirection * twist * (0.5 + ejectaAge * 2.4)
+            + turbulenceA * 0.16 * ejectaAge;
           if (component === 0) {
-            // Two long tidal arms: spiral, clumpy and concentrated near the orbital plane,
-            // rather than a uniformly expanding spherical particle shell.
-            const armFan = 1 + 0.18 * Math.sin(angle0 * 7 + phase) + 0.12 * Math.cos(angle0 * 13 - phase);
-            const r = age * 18.8 * clump * armFan * ejectaExpansion;
-            const vertical = ejectaVertical[i] * (0.88 + age * 0.10) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.035;
+            // Equatorial tidal tails: two long, ragged, twisting streams.
+            const armFan = 1 + 0.24 * Math.sin(baseAngle * 8 + seed)
+              + 0.16 * Math.cos(baseAngle * 15 - seed * 0.6);
+            const r = age * 26.0 * clump * armFan;
+            const vertical = ejectaVertical[i] * 0.42
+              + turbulenceB * ejectaAge * 0.10;
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
-            ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
-            ejectaPositions[i * 3 + 1] = vertical * r * 0.34;
-            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * planar * flutter;
+            ejectaPositions[i * 3] = Math.cos(angle) * r * planar;
+            ejectaPositions[i * 3 + 1] = vertical * r * 0.46;
+            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * planar;
           } else if (component === 1) {
-            // Shock-heated dynamical ejecta: a broad, lopsided fan with turbulent fragments.
-            const bias = 1 + 0.38 * Math.cos(angle0 - 0.62) + 0.16 * Math.sin(angle0 * 3 + phase);
-            const r = age * 21.5 * clump * Math.max(0.28, bias) * ejectaExpansion;
-            const vertical = THREE.MathUtils.clamp(ejectaVertical[i] * (1 + asymmetry * 0.35) + Math.sin(phase + t * 1.6) * ejectaAge * 0.12, -0.96, 0.96);
+            // Main dynamical blast: launch parcels in all 3-D directions,
+            // but concentrate them into irregular broad lobes rather than a
+            // uniform ball. Multiple turbulent offsets keep the plume ragged.
+            const lobe = 1 + 0.48 * Math.cos(baseAngle - 0.72)
+              + 0.28 * Math.sin(baseAngle * 3.0 + seed * 0.7)
+              + 0.18 * Math.cos(baseAngle * 5.0 - seed);
+            const vertical = THREE.MathUtils.clamp(
+              ejectaVertical[i] * (1.0 + asymmetry * 0.42)
+                + turbulenceB * ejectaAge * 0.22
+                + turbulenceC * ejectaAge * 0.10,
+              -0.985, 0.985
+            );
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
-            ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
-            ejectaPositions[i * 3 + 1] = vertical * r * flutter;
-            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * planar * flutter;
+            const radial = age * 34.0 * clump * Math.max(0.18, lobe);
+            const sideways = age * ejectaAge * (turbulenceA * 1.35 + turbulenceC * 0.75);
+            ejectaPositions[i * 3] = Math.cos(angle) * radial * planar
+              + Math.cos(angle + Math.PI / 2) * sideways;
+            ejectaPositions[i * 3 + 1] = vertical * radial
+              + turbulenceA * age * ejectaAge * 0.72;
+            ejectaPositions[i * 3 + 2] = Math.sin(angle) * radial * planar
+              + Math.sin(angle + Math.PI / 2) * sideways;
           } else {
-            // Fast, narrow bipolar polar component; it stays visually distinct from the red equatorial debris.
+            // Fast bipolar neutron-rich wind, punching through both poles.
             const sign = Math.sign(ejectaVertical[i]) || 1;
-            const spread = 0.42 + age * 1.25;
-            const polarAngle = angle0 + phase * 0.08;
-            const vertical = sign * Math.min(0.995, 0.78 + age * 0.17);
-            const radial = age * 22.5 * ejectaExpansion;
+            const cone = 0.24 + age * 1.75;
+            const polarAngle = baseAngle + turbulenceC * 0.18;
+            const radial = age * 37.0 * (0.88 + 0.12 * clump);
+            const vertical = sign * Math.min(0.998, 0.84 + age * 0.13);
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
-            ejectaPositions[i * 3] = Math.cos(polarAngle) * (spread + radial * planar) * (1 + 0.3 * Math.sin(t + phase));
+            ejectaPositions[i * 3] = Math.cos(polarAngle) * (cone + radial * planar);
             ejectaPositions[i * 3 + 1] = sign * radial * vertical;
-            ejectaPositions[i * 3 + 2] = Math.sin(polarAngle) * (spread + radial * planar);
+            ejectaPositions[i * 3 + 2] = Math.sin(polarAngle) * (cone + radial * planar);
           }
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
