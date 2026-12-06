@@ -69,6 +69,8 @@ export function PhysicsScene3D({
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
   useEffect(() => {
     const root = host.current;
     if (!root) return;
@@ -99,8 +101,11 @@ export function PhysicsScene3D({
       renderer = new THREE.WebGLRenderer({ antialias: !isLowMemory, alpha: true, powerPreference: isLowMemory ? "low-power" : "high-performance" });
     } catch {
       root.dataset.webgl = "unavailable";
+      setWebglUnavailable(true);
       return;
     }
+    root.dataset.webgl = "ready";
+    setWebglUnavailable(false);
     const initialWidth = Math.max(1, root.clientWidth);
     // High-detail desktop rendering with a conservative fallback on mobile/low-memory GPUs.
     renderer.setPixelRatio(isLowMemory ? Math.min(0.9, window.devicePixelRatio || 1) : Math.min(1.5, window.devicePixelRatio || 1));
@@ -1819,11 +1824,12 @@ export function PhysicsScene3D({
       plasmaTexture.dispose();
       renderer.domElement.remove();
     };
-  }, [variant, height, visible]);
+  }, [variant, height, visible, retryToken]);
 
   return (
     <div ref={host} className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-[#030711]" style={{ height }} aria-label="Интерактивная трёхмерная физическая симуляция">
       {!visible && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-xs text-slate-300/70">3D-сцена загрузится при прокрутке к ней</div>}
+      {webglUnavailable && <div className="absolute inset-0 z-20 grid place-items-center bg-[#030711]/95 p-6 text-center" role="alert"><div className="max-w-sm"><p className="text-sm font-semibold text-white">3D-графика недоступна</p><p className="mt-2 text-xs leading-relaxed text-slate-300">Браузер не смог создать WebGL-контекст. Проверь аппаратное ускорение браузера и попробуй запустить сцену ещё раз.</p><button type="button" onClick={() => { setWebglUnavailable(false); setRetryToken((value) => value + 1); }} className="mt-4 rounded-md border border-cyan-200/30 px-4 py-2 text-xs text-cyan-100 transition-colors hover:bg-cyan-200/10 focus-visible:outline-2 focus-visible:outline-cyan-200">Повторить запуск</button></div></div>}
       <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-2 rounded-full border border-cyan-200/15 bg-slate-950/60 px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-100/80 backdrop-blur">
         <span className="size-1.5 animate-pulse rounded-full bg-cyan-300" /> 3D · realtime
       </div>
