@@ -71,6 +71,9 @@ function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showL
     const key = new THREE.DirectionalLight(0xe5f2ff, 2.4);
     key.position.set(5, 8, 6);
     scene.add(key);
+    const fill = new THREE.PointLight(lab.color, 8, 28, 2);
+    fill.position.set(-4, 2, -3);
+    scene.add(fill);
     scene.add(new THREE.AmbientLight(0x34445f, 0.45));
 
     const group = new THREE.Group(); scene.add(group);
