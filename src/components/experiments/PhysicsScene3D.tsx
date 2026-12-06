@@ -611,16 +611,18 @@ export function PhysicsScene3D({
       const ejectaArm = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
         const sample = Math.random();
-        const component = sample < 0.16 ? 2 : sample < 0.43 ? 0 : 1;
+        const component = sample < 0.12 ? 2 : sample < 0.42 ? 0 : 1;
         const arm = Math.random() < 0.5 ? 0 : Math.PI;
         // Tidal matter is preferentially equatorial; shock ejecta occupies a
         // broad 3-D fan; the fast, low-mass wind is concentrated toward both poles.
-        const angle = Math.random() * Math.PI * 2;
+        const angle = component === 0
+          ? arm + (Math.random() - 0.5) * 0.62
+          : Math.random() * Math.PI * 2;
         const y = component === 2
           ? (Math.random() < 0.5 ? -1 : 1) * (0.72 + Math.random() * 0.25)
           : component === 0
             ? (Math.random() - 0.5) * 0.42
-            : (Math.random() * 1.56 - 0.78);
+            : (Math.random() * 1.94 - 0.97);
         ejectaComponent[i] = component;
         ejectaArm[i] = arm;
         ejectaAngles[i] = angle;
@@ -762,10 +764,22 @@ export function PhysicsScene3D({
           // entire grid from rippling simultaneously or looking like waves emitted
           // independently by every ejecta clump.
           const frontDistance = radius - wavefrontRadius;
-          const waveEnvelope = Math.exp(-(frontDistance * frontDistance) / 5.2) * THREE.MathUtils.smoothstep(radius, 1.0, 2.2);
-          const carrier = Math.sin(frontDistance * 3.2) + 0.24 * Math.sin(frontDistance * 6.4 + 0.7);
-          const radialDecay = 1 / Math.sqrt(1 + wavefrontRadius * 0.12);
-          const waveStrain = carrier * quadrupole * waveEnvelope * radialDecay * waveActivity * 0.62;
+          // A multi-cycle outgoing wave packet. Several alternating crests and troughs
+          // travel outward together; the packet trails its leading edge by ~9 units.
+          const packetOffset = frontDistance + 4.6;
+          const waveEnvelope = Math.exp(-(packetOffset * packetOffset) / 22.0)
+            * THREE.MathUtils.smoothstep(radius, 1.0, 2.2);
+          const phase = frontDistance * 3.05;
+          const carrier = Math.sin(phase)
+            + 0.34 * Math.sin(phase * 2.0 + 0.45)
+            + 0.13 * Math.sin(phase * 3.0 + 0.9);
+          // Plus and cross polarizations produce an angular quadrupole with
+          // a quarter-cycle phase offset, rather than a single smooth bulge.
+          const crossPolarization = Math.sin(2 * (theta - angle));
+          const polarization = quadrupole * carrier
+            + crossPolarization * Math.sin(phase + Math.PI * 0.5) * 0.30;
+          const radialDecay = 1 / Math.sqrt(1 + wavefrontRadius * 0.075);
+          const waveStrain = polarization * waveEnvelope * radialDecay * waveActivity * 0.82;
           gridPositions.setY(v, gravityWellA + gravityWellB + waveStrain);
         }
         gridPositions.needsUpdate = true;
@@ -793,7 +807,7 @@ export function PhysicsScene3D({
             // Two long tidal arms: spiral, clumpy and concentrated near the orbital plane,
             // rather than a uniformly expanding spherical particle shell.
             const armFan = 1 + 0.18 * Math.sin(angle0 * 7 + phase) + 0.12 * Math.cos(angle0 * 13 - phase);
-            const r = age * 11.8 * clump * armFan * ejectaExpansion;
+            const r = age * 15.6 * clump * armFan * ejectaExpansion;
             const vertical = ejectaVertical[i] * (0.88 + age * 0.10) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.035;
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
@@ -802,7 +816,7 @@ export function PhysicsScene3D({
           } else if (component === 1) {
             // Shock-heated dynamical ejecta: a broad, lopsided fan with turbulent fragments.
             const bias = 1 + 0.38 * Math.cos(angle0 - 0.62) + 0.16 * Math.sin(angle0 * 3 + phase);
-            const r = age * 13.8 * clump * Math.max(0.32, bias) * ejectaExpansion;
+            const r = age * 16.8 * clump * Math.max(0.28, bias) * ejectaExpansion;
             const vertical = THREE.MathUtils.clamp(ejectaVertical[i] * (1 + asymmetry * 0.35) + Math.sin(phase + t * 1.6) * ejectaAge * 0.12, -0.96, 0.96);
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
@@ -814,7 +828,7 @@ export function PhysicsScene3D({
             const spread = 0.42 + age * 1.25;
             const polarAngle = angle0 + phase * 0.08;
             const vertical = sign * Math.min(0.995, 0.78 + age * 0.17);
-            const radial = age * 15.2 * ejectaExpansion;
+            const radial = age * 18.0 * ejectaExpansion;
             const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
             ejectaPositions[i * 3] = Math.cos(polarAngle) * (spread + radial * planar) * (1 + 0.3 * Math.sin(t + phase));
             ejectaPositions[i * 3 + 1] = sign * radial * vertical;
