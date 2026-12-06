@@ -65,8 +65,7 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x02050b);
     scene.fog = new THREE.FogExp2(0x02050b, 0.012);
-    const camera = new THREE.PerspectiveCamera(38, Math.max(1, root.clientWidth) / 500, 0.1, 180);
-    camera.position.set(0, 5.2, 12.5);
+    const camera = new THREE.PerspectiveCamera(38, Math.max(1, root.clientWidth) / 500, 0.1, 240);
     const target = new THREE.Vector3();
     scene.add(new THREE.HemisphereLight(0xb7d8ff, 0x080b16, 1.05));
     const key = new THREE.DirectionalLight(0xe5f2ff, 2.4);
@@ -137,6 +136,9 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
       stars.pos[i * 3] = Math.cos(a) * q * r; stars.pos[i * 3 + 1] = u * r; stars.pos[i * 3 + 2] = Math.sin(a) * q * r;
     }
     stars.geo.attributes.position.needsUpdate = true;
+    // The starfield is background-only: it must not affect the framing or rotate with the experiment.
+    stars.obj.removeFromParent();
+    scene.add(stars.obj);
 
     const id = lab.id;
     if (id === "resonance") {
@@ -272,14 +274,61 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
       const cut=new THREE.Mesh(new THREE.CircleGeometry(1.58,64),new THREE.MeshBasicMaterial({color:0x02050b,side:THREE.DoubleSide}));cut.position.z=1.58;group.add(cut);
     }
 
-    let yaw=0,pitch=.28,drag=false,px=0,py=0,elapsed=0,last=performance.now(),frame=0,lastRender=0;
+    // Fit the complete experiment, not the decorative background, into the viewport.
+    // Run each model once at t=0 so animated particle clouds are included in the bounds.
+    moving.forEach(fn => fn(0, state.current.progress));
+    group.traverse(object => {
+      const geometry = (object as THREE.Mesh).geometry;
+      if (geometry instanceof THREE.BufferGeometry) {
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      }
+    });
+    const frameBounds = new THREE.Box3().setFromObject(group);
+    const frameSphere = frameBounds.getBoundingSphere(new THREE.Sphere());
+    if (Number.isFinite(frameSphere.radius) && frameSphere.radius > 0) {
+      group.position.sub(frameSphere.center);
+    }
+    const fitDistanceFor = (width: number) => {
+      const aspect = Math.max(0.35, width / 500);
+      const verticalHalfFov = THREE.MathUtils.degToRad(camera.fov * 0.5);
+      const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspect);
+      const limitingHalfFov = Math.max(0.08, Math.min(verticalHalfFov, horizontalHalfFov));
+      return THREE.MathUtils.clamp((Math.max(frameSphere.radius, 1.8) / Math.sin(limitingHalfFov)) * 1.2, 7, 52);
+    };
+    let fitDistance = fitDistanceFor(root.clientWidth);
+    let zoomScale = 1;
+    camera.position.set(0, fitDistance * 0.32, fitDistance);
+    camera.lookAt(target);
+
+    // Keep immutable material baselines so the intensity control affects every experiment,
+    // including Points, lines and unlit materials, without cumulative color drift.
+    const materialBindings: Array<{ material: THREE.Material; color?: THREE.Color; emissive?: THREE.Color; emissiveIntensity?: number; opacity?: number; size?: number }> = [];
+    scene.traverse(object => {
+      const materialValue = (object as THREE.Mesh).material;
+      if (!materialValue) return;
+      const materials = Array.isArray(materialValue) ? materialValue : [materialValue];
+      materials.forEach(material => {
+        const m = material as THREE.Material & { color?: THREE.Color; emissive?: THREE.Color; emissiveIntensity?: number; size?: number };
+        materialBindings.push({
+          material,
+          color: m.color?.clone(),
+          emissive: m.emissive?.clone(),
+          emissiveIntensity: typeof m.emissiveIntensity === "number" ? m.emissiveIntensity : undefined,
+          opacity: material.opacity,
+          size: typeof m.size === "number" ? m.size : undefined,
+        });
+      });
+    });
+
+    let yaw=0,pitch=.28,drag=false,px=0,py=0,frame=0,lastRender=0;
     const down=(e:PointerEvent)=>{drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);};
     const move=(e:PointerEvent)=>{if(!drag)return;yaw+=(e.clientX-px)*.0045;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-py)*.0035,-.7,1.05);px=e.clientX;py=e.clientY;};
     const up=()=>{drag=false;};
-    const wheel=(e:WheelEvent)=>{e.preventDefault();camera.position.multiplyScalar(e.deltaY>0?1.08:.92);camera.position.clampLength(6.5,28);};
+    const wheel=(e:WheelEvent)=>{e.preventDefault();zoomScale=THREE.MathUtils.clamp(zoomScale*(e.deltaY>0?1.08:.92),.55,2.4);camera.position.set(0,fitDistance*.32*zoomScale,fitDistance*zoomScale);camera.lookAt(target);};
     renderer.domElement.addEventListener("pointerdown",down);renderer.domElement.addEventListener("pointermove",move);renderer.domElement.addEventListener("pointerup",up);renderer.domElement.addEventListener("pointercancel",up);renderer.domElement.addEventListener("wheel",wheel,{passive:false});
-    const resize=new ResizeObserver(()=>{const w=Math.max(1,root.clientWidth);camera.aspect=w/500;camera.updateProjectionMatrix();renderer.setSize(w,500);});resize.observe(root);
-    const animate=(now:number)=>{frame=requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(now-lastRender<(low?1000/30:1000/50))return;lastRender=now;if(state.current.running)elapsed+=dt;const t=elapsed,p=state.current.progress,intensity=state.current.intensity;fill.intensity=34*intensity;coreMat.emissiveIntensity=.16*intensity;hotMat.emissiveIntensity=.42*intensity;pointMat.opacity=.78*THREE.MathUtils.clamp(intensity,.3,1.4);pointMat.size=(low?.028:.038)*Math.sqrt(intensity);moving.forEach(fn=>fn(t,p));group.rotation.y=yaw;group.rotation.x=pitch;renderer.render(scene,camera);};
+    const resize=new ResizeObserver(()=>{const w=Math.max(1,root.clientWidth);camera.aspect=w/500;camera.updateProjectionMatrix();renderer.setSize(w,500);fitDistance=fitDistanceFor(w);camera.position.set(0,fitDistance*.32*zoomScale,fitDistance*zoomScale);camera.lookAt(target);});resize.observe(root);
+    const animate=(now:number)=>{frame=requestAnimationFrame(animate);if(now-lastRender<(low?1000/30:1000/50))return;lastRender=now;const p=state.current.progress,t=p*40,intensity=state.current.intensity,gain=Math.sqrt(intensity);renderer.toneMappingExposure=1.12*gain;fill.intensity=34*intensity;coreMat.emissiveIntensity=.16*intensity;hotMat.emissiveIntensity=.42*intensity;pointMat.opacity=.78*THREE.MathUtils.clamp(intensity,.3,1.4);pointMat.size=(low?.028:.038)*gain;for(const base of materialBindings){const m=base.material as THREE.Material & {color?:THREE.Color;emissive?:THREE.Color;emissiveIntensity?:number;size?:number};if(base.color&&m.color)m.color.copy(base.color).multiplyScalar(gain);if(base.emissive&&m.emissive)m.emissive.copy(base.emissive).multiplyScalar(gain);if(base.emissiveIntensity!==undefined&&typeof m.emissiveIntensity==="number")m.emissiveIntensity=base.emissiveIntensity*intensity;if(base.opacity!==undefined)m.opacity=base.opacity*Math.min(1,intensity);if(base.size!==undefined&&typeof m.size==="number")m.size=base.size*gain;}moving.forEach(fn=>fn(t,p));group.rotation.y=yaw;group.rotation.x=pitch;renderer.render(scene,camera);};
     frame=requestAnimationFrame(animate);
     return()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointermove",move);renderer.domElement.removeEventListener("pointerup",up);renderer.domElement.removeEventListener("pointercancel",up);renderer.domElement.removeEventListener("wheel",wheel);scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});renderer.dispose();photosphere.dispose();renderer.domElement.remove();};
   }, [lab.id]);
