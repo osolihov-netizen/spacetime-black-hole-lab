@@ -5,7 +5,35 @@ import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
 import { SliderField, ValueCard } from "@/components/lab/ExperimentUI";
 
 type Group = "Гравитация" | "Плазма и излучение" | "Галактики" | "Жизненный цикл звёзд" | "Нейтронные звёзды";
-type Lab = { id: string; group: Group; title: string; summary: string; mechanism: string; formula: string; color: number; mode: "orbit" | "field" | "spiral" | "star" | "shell" | "flow" | "disk" | "layers"; };
+type LabParameter = { key: string; label: string; min: number; max: number; step: number; value: number; unit: string; hint: string };
+const PARAMS: Record<string, LabParameter[]> = {
+  resonance:[{key:"mass",label:"Масса центральной звезды",min:0.5,max:3,step:.1,value:1,unit:"M☉",hint:"Меняет гравитационный параметр и скорость обращения."},{key:"distance",label:"Радиус внутренней орбиты",min:1.4,max:2.8,step:.05,value:2.15,unit:"усл. ед.",hint:"Меняет размер орбиты; внешний радиус сохраняет резонанс 2:1."}],
+  trojans:[{key:"mass",label:"Масса центрального тела",min:.5,max:3,step:.1,value:1,unit:"M☉",hint:"Определяет орбитальную скорость."},{key:"distance",label:"Радиус орбиты",min:2.2,max:4.2,step:.1,value:3.3,unit:"усл. ед.",hint:"Точки L4 и L5 остаются на ±60° от планеты."}],
+  slingshot:[{key:"mass",label:"Масса планеты",min:.2,max:4,step:.1,value:1,unit:"M♃",hint:"Меняет силу гравитационного отклонения."},{key:"speed",label:"Скорость аппарата",min:.5,max:2.5,step:.1,value:1,unit:"усл. ед.",hint:"Меняет скорость движения по траектории."}],
+  roche:[{key:"mass",label:"Отношение масс компонентов",min:.2,max:5,step:.1,value:1,unit:"q",hint:"Меняет форму долей Роша."},{key:"distance",label:"Расстояние между звёздами",min:2,max:4,step:.1,value:3,unit:"усл. ед.",hint:"Меняет масштаб двойной системы."}],
+  tidal:[{key:"mass",label:"Масса чёрной дыры",min:.5,max:5,step:.1,value:2,unit:"10⁶ M☉",hint:"Усиливает приливное ускорение."},{key:"distance",label:"Расстояние до центра",min:.7,max:2,step:.05,value:1.2,unit:"усл. ед.",hint:"При сближении приливное растяжение растёт как r⁻³."}],
+  reconnection:[{key:"field",label:"Напряжённость магнитного поля",min:.3,max:3,step:.1,value:1,unit:"B₀",hint:"Более сильное поле запасает больше магнитной энергии."},{key:"speed",label:"Скорость истечения плазмы",min:.3,max:2.5,step:.1,value:1,unit:"vₐ",hint:"Меняет скорость плазменных струй."}],
+  kelvin:[{key:"speed",label:"Разность скоростей потоков",min:.2,max:2.5,step:.1,value:1,unit:"Δv",hint:"Определяет темп роста сдвиговой неустойчивости."},{key:"density",label:"Контраст плотностей",min:.3,max:3,step:.1,value:1,unit:"ρ₁/ρ₂",hint:"Меняет асимметрию двух слоёв."}],
+  rayleigh:[{key:"density",label:"Контраст плотностей",min:.2,max:3,step:.1,value:1,unit:"A",hint:"Меняет число Атвуда и рост пальцев Рэлея—Тейлора."},{key:"speed",label:"Ускорение границы",min:.3,max:2.5,step:.1,value:1,unit:"g",hint:"Большее ускорение быстрее усиливает неустойчивость."}],
+  mri:[{key:"mass",label:"Масса центрального объекта",min:.5,max:3,step:.1,value:1,unit:"M☉",hint:"Меняет кеплеровскую скорость вращения."},{key:"field",label:"Напряжённость магнитного поля",min:.2,max:2.5,step:.1,value:1,unit:"B₀",hint:"Меняет магнитное сцепление соседних колец."},{key:"accretion",label:"Темп аккреции",min:.2,max:2.5,step:.1,value:1,unit:"Ṁ₀",hint:"Меняет радиальный перенос вещества."}],
+  shock:[{key:"speed",label:"Скорость ударной волны",min:.3,max:2.5,step:.1,value:1,unit:"v₀",hint:"Меняет радиус фронта за одинаковое время."},{key:"density",label:"Плотность межзвёздного газа",min:.2,max:3,step:.1,value:1,unit:"ρ₀",hint:"Меняет сжатие и концентрацию газа за фронтом."}],
+  densitywaves:[{key:"mass",label:"Масса галактики",min:.4,max:3,step:.1,value:1,unit:"M₀",hint:"Меняет скорость обращения звёзд вокруг центра."},{key:"rotation",label:"Скорость вращения диска",min:.3,max:2,step:.1,value:1,unit:"Ω₀",hint:"Меняет скорость прохождения звёзд через рукава."}],
+  bar:[{key:"mass",label:"Масса галактического центра",min:.4,max:3,step:.1,value:1,unit:"M₀",hint:"Меняет частоту орбитального движения."},{key:"rotation",label:"Скорость вращения перемычки",min:.3,max:2,step:.1,value:1,unit:"Ωₚ",hint:"Меняет скорость поворота бара."}],
+  streams:[{key:"mass",label:"Масса галактики",min:.4,max:3,step:.1,value:1,unit:"M₀",hint:"Меняет приливное поле и вытягивание потока."},{key:"speed",label:"Орбитальная скорость скопления",min:.3,max:2,step:.1,value:1,unit:"v₀",hint:"Меняет движение скопления по галактической орбите."}],
+  warp:[{key:"mass",label:"Масса галактического диска",min:.4,max:3,step:.1,value:1,unit:"M₀",hint:"Меняет характер вращения диска."},{key:"strength",label:"Внешний приливный момент",min:0,max:2.5,step:.1,value:1,unit:"τ",hint:"Меняет амплитуду изгиба внешних областей."}],
+  differential:[{key:"mass",label:"Масса центральной области",min:.3,max:3,step:.1,value:1,unit:"M₀",hint:"Меняет кеплеровскую зависимость угловой скорости."},{key:"rotation",label:"Нормировка скорости вращения",min:.3,max:2,step:.1,value:1,unit:"Ω₀",hint:"Меняет общий темп дифференциального вращения."}],
+  protostar:[{key:"mass",label:"Масса протозвезды",min:.2,max:3,step:.1,value:1,unit:"M☉",hint:"Усиливает гравитационное сжатие."},{key:"accretion",label:"Темп аккреции",min:.2,max:2.5,step:.1,value:1,unit:"Ṁ₀",hint:"Меняет скорость поступления вещества из диска."}],
+  convection:[{key:"temperature",label:"Температурный контраст",min:.3,max:2.5,step:.1,value:1,unit:"ΔT",hint:"Меняет выраженность горячих и холодных ячеек."},{key:"rotation",label:"Скорость вращения звезды",min:.1,max:2,step:.1,value:1,unit:"Ω₀",hint:"Меняет перенос ячеек вращением поверхности."}],
+  planetary:[{key:"speed",label:"Скорость расширения оболочки",min:.3,max:2.5,step:.1,value:1,unit:"vₑⱼ",hint:"Меняет размер выброшенной оболочки за одинаковое время."},{key:"density",label:"Плотность оболочки",min:.2,max:2.5,step:.1,value:1,unit:"ρ₀",hint:"Меняет концентрацию видимого газа."}],
+  crystal:[{key:"temperature",label:"Температура недр",min:.2,max:2,step:.1,value:1,unit:"T₀",hint:"При охлаждении параметр кристаллизации Γ возрастает."},{key:"density",label:"Плотность вещества",min:.5,max:2.5,step:.1,value:1,unit:"ρ₀",hint:"Более высокая плотность способствует кристаллизации."}],
+  wind:[{key:"mass",label:"Масса звезды",min:.4,max:3,step:.1,value:1,unit:"M☉",hint:"Меняет гравитационное удержание вещества."},{key:"speed",label:"Скорость звёздного ветра",min:.3,max:2.5,step:.1,value:1,unit:"v∞",hint:"Меняет скорость расширения потока."}],
+  starquake:[{key:"field",label:"Напряжённость магнитного поля",min:.3,max:3,step:.1,value:1,unit:"B₀",hint:"Меняет запас магнитного напряжения коры."},{key:"strength",label:"Накопленное напряжение коры",min:.2,max:2.5,step:.1,value:1,unit:"σ",hint:"Меняет выраженность деформации при срыве."}],
+  glitch:[{key:"rotation",label:"Начальная частота вращения",min:.3,max:2.5,step:.1,value:1,unit:"Ω₀",hint:"Меняет частоту вращения до и после глитча."},{key:"strength",label:"Величина скачка частоты",min:.1,max:2,step:.1,value:1,unit:"ΔΩ",hint:"Усиливает относительный скачок при передаче углового момента."}],
+  hotspots:[{key:"rotation",label:"Период вращения",min:.3,max:2.5,step:.1,value:1,unit:"P₀⁻¹",hint:"Меняет скорость прохождения горячих полюсов."},{key:"inclination",label:"Наклон магнитной оси",min:5,max:85,step:5,value:35,unit:"°",hint:"Меняет геометрию магнитных полюсов относительно оси вращения."}],
+  cooling:[{key:"temperature",label:"Начальная температура",min:.3,max:2.5,step:.1,value:1,unit:"T₀",hint:"Меняет начальную тепловую яркость и темп охлаждения."},{key:"mass",label:"Масса нейтронной звезды",min:.8,max:2.2,step:.1,value:1.4,unit:"M☉",hint:"Меняет тепловую инерцию модели."}],
+  interior:[{key:"mass",label:"Масса нейтронной звезды",min:.8,max:2.2,step:.1,value:1.4,unit:"M☉",hint:"Меняет компактность при фиксированном масштабе радиуса."},{key:"density",label:"Центральная плотность",min:.5,max:2.5,step:.1,value:1,unit:"ρ₀",hint:"Меняет контраст плотности между ядром и корой."}]
+};
+\ntype Lab = { id: string; group: Group; title: string; summary: string; mechanism: string; formula: string; color: number; mode: "orbit" | "field" | "spiral" | "star" | "shell" | "flow" | "disk" | "layers"; };
 
 const LABS: Lab[] = [
   { id:"resonance", group:"Гравитация", title:"Орбитальный резонанс", summary:"Два тела обращаются вокруг центральной массы и периодически сближаются в повторяющихся конфигурациях.", mechanism:"Резонанс возникает, когда периоды обращения соотносятся как небольшие целые числа. Повторяющиеся гравитационные возмущения могут усиливать или ограничивать изменения орбит.", formula:"T₁ / T₂ = p / q", color:0x67d9ff, mode:"orbit" },
@@ -39,10 +67,10 @@ const LABS: Lab[] = [
   { id:"interior", group:"Нейтронные звёзды", title:"Внутреннее строение нейтронной звезды", summary:"Разрез показывает кору и плотные внутренние области, свойства которых изучают по моделям ядерного вещества.", mechanism:"С ростом глубины плотность возрастает. Возможны сверхтекучесть нейтронов и сверхпроводимость протонов; точный состав ядра пока не установлен.", formula:"P = P(ρ)", color:0x9bbcff, mode:"layers" },
 ];
 
-function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showLines: boolean }) {
+function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: number; showLines: boolean; parameters: Record<string, number> }) {
   const host = useRef<HTMLDivElement>(null);
   const state = useRef({ progress, showLines });
-  state.current = { progress, showLines };
+  state.current = { progress, showLines, parameters };
 
   useEffect(() => {
     const root = host.current;
@@ -141,11 +169,11 @@ function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showL
     stars.obj.removeFromParent();
     scene.add(stars.obj);
 
-    const id = lab.id;
+    const id = lab.id;\n    const pv = (key: string, fallback: number) => state.current.parameters[key] ?? fallback;
     if (id === "resonance") {
       sphere(0.72, hotMat); ring(2.15, 0.012, 0x6c9dce, 0.22); ring(3.45, 0.012, 0x6c9dce, 0.22);
       const a = sphere(0.19), b = sphere(0.25, hotMat);
-      moving.push(t => { const q = t * 0.42; a.position.set(Math.cos(q * 2) * 2.15, 0, Math.sin(q * 2) * 2.15); b.position.set(Math.cos(q) * 3.45, 0, Math.sin(q) * 3.45); });
+      moving.push(t => { const r=pv("distance",2.15), mass=pv("mass",1), q=t*.42*Math.sqrt(mass); a.position.set(Math.cos(q*2)*r,0,Math.sin(q*2)*r); const outer=r*Math.pow(2,2/3); b.position.set(Math.cos(q)*outer,0,Math.sin(q)*outer); });
     } else if (id === "trojans") {
       sphere(0.68, hotMat); const planet = sphere(0.24); planet.position.x = 3.3; ring(3.3, 0.012, 0x6c9dce, 0.28);
       const l4 = sphere(0.075, new THREE.MeshBasicMaterial({ color: 0xffd17a })), l5 = sphere(0.075, new THREE.MeshBasicMaterial({ color: 0xffd17a }));
@@ -178,19 +206,19 @@ function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showL
       const sheet=new THREE.Mesh(new THREE.PlaneGeometry(7.5,.72),new THREE.MeshBasicMaterial({color:0x78cfff,transparent:true,opacity:.055,side:THREE.DoubleSide,depthWrite:false}));
       sheet.rotation.x=-Math.PI/2;group.add(sheet);
       const jets=pointCloud(low?700:1900,new THREE.PointsMaterial({color:0xc5edff,size:low?.026:.034,transparent:true,opacity:.78,depthWrite:false,blending:THREE.AdditiveBlending}));
-      moving.push(t=>{for(let i=0;i<jets.pos.length/3;i++){const u=(i/(jets.pos.length/3)+t*.09)%1,side=i%2?1:-1,age=u;const r=.18+age*3.8;jets.pos[i*3]=side*(.08+age*.48);jets.pos[i*3+1]=side*r;jets.pos[i*3+2]=Math.sin(i*.17+t*1.4)*(.04+age*.16);}jets.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<jets.pos.length/3;i++){const u=(i/(jets.pos.length/3)+t*.09*pv("speed",1))%1,side=i%2?1:-1,age=u;const r=.18+age*3.8*pv("field",1);jets.pos[i*3]=side*(.08+age*.48);jets.pos[i*3+1]=side*r;jets.pos[i*3+2]=Math.sin(i*.17+t*1.4)*(.04+age*.16);}jets.geo.attributes.position.needsUpdate=true;});
     } else if (id === "kelvin") {
       const upper=pointCloud(low?700:1800,new THREE.PointsMaterial({color:0x8bdcff,size:low?.025:.034,transparent:true,opacity:.76,depthWrite:false}));
       const lower=pointCloud(low?700:1800,new THREE.PointsMaterial({color:0xffb879,size:low?.025:.034,transparent:true,opacity:.76,depthWrite:false}));
       moving.push(t=>{for(let i=0;i<upper.pos.length/3;i++){
-        const x=((i%60)/59)*8-4,z=((Math.floor(i/60)%30)/29)*3.4-1.7,phase=1.25*x-.78*t+.55*z;
+        const x=((i%60)/59)*8-4,z=((Math.floor(i/60)%30)/29)*3.4-1.7,phase=1.25*x-.78*t*pv("speed",1)+.55*z;
         const roll=Math.sin(phase),vortex=Math.cos(phase);
         upper.pos[i*3]=x+.12*vortex;upper.pos[i*3+1]=.34+.34*roll;upper.pos[i*3+2]=z+.18*Math.sin(phase*1.8);
         lower.pos[i*3]=x-.12*vortex;lower.pos[i*3+1]=-.34+.34*roll;lower.pos[i*3+2]=z-.18*Math.sin(phase*1.8);
       }upper.geo.attributes.position.needsUpdate=true;lower.geo.attributes.position.needsUpdate=true;});
     } else if (id === "rayleigh") {
       const base=pointCloud(low?900:2500,new THREE.PointsMaterial({color:0xffb477,size:low?.026:.034,transparent:true,opacity:.78,depthWrite:false}));
-      moving.push((t,p)=>{const amp=.18+1.5*THREE.MathUtils.smoothstep(p,.08,.9);for(let i=0;i<base.pos.length/3;i++){
+      moving.push((t,p)=>{const amp=.18+1.5*THREE.MathUtils.smoothstep(p,.08,.9)*pv("density",1)*Math.sqrt(pv("speed",1));for(let i=0;i<base.pos.length/3;i++){
         const finger=i%7,layer=Math.floor(i/7),v=(layer%50)/49,jitter=Math.sin(i*12.9898)*.11,center=(finger-3)*1.08;
         const height=v*amp,spread=.12+.22*v,dx=(Math.sin(i*78.23)*spread)+jitter;
         base.pos[i*3]=center+dx;base.pos[i*3+1]=-.3+height;base.pos[i*3+2]=Math.cos(i*31.7)*spread;
@@ -198,7 +226,7 @@ function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showL
     } else if (id === "mri") {
       const disk=pointCloud(low?850:2200,new THREE.PointsMaterial({color:0xffc28a,size:0.05,transparent:true,opacity:0.88,depthWrite:false}));
       for(let i=0;i<9;i++)ring(1.1+i*.38,.012,0x6886a9,.16);
-      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const r=1.15+(i%80)/80*3.2,a=i*2.399+t*.9/Math.pow(r,.0+1.35);disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.sin(i*.31+t*1.2)*.055;disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const r=1.15+(i%80)/80*3.2,a=i*2.399+t*.9*Math.sqrt(pv("mass",1))/Math.pow(r,.0+1.35)*pv("field",1);disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.sin(i*.31+t*1.2)*.055;disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
     } else if (id === "shock") {
       sphere(.22,hotMat);
       const front=new THREE.Mesh(new THREE.SphereGeometry(1,low?48:96,low?32:64),new THREE.MeshPhysicalMaterial({color:0xffa66e,roughness:.62,metalness:0,transparent:true,opacity:.075,side:THREE.BackSide,depthWrite:false}));
@@ -206,41 +234,41 @@ function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showL
       const gas=pointCloud(low?1100:3200,new THREE.PointsMaterial({color:0xa9c9e4,size:low?.022:.03,transparent:true,opacity:.68,depthWrite:false}));
       const dirs:Array<THREE.Vector3>=[];
       for(let i=0;i<gas.pos.length/3;i++){const y=Math.random()*2-1,a=Math.random()*Math.PI*2,q=Math.sqrt(1-y*y);dirs.push(new THREE.Vector3(Math.cos(a)*q,y,Math.sin(a)*q));}
-      moving.push((t,p)=>{const r=.55+3.5*THREE.MathUtils.smoothstep(p,0,1);front.scale.setScalar(r);for(let i=0;i<gas.pos.length/3;i++){const d=dirs[i],radius=.45+((i*37)%101)/101*4.1,compressed=radius<r?radius*.82:radius;gas.pos[i*3]=d.x*compressed;gas.pos[i*3+1]=d.y*compressed;gas.pos[i*3+2]=d.z*compressed;}gas.geo.attributes.position.needsUpdate=true;});
+      moving.push((t,p)=>{const r=.55+3.5*THREE.MathUtils.smoothstep(p,0,1)*pv("speed",1);front.scale.setScalar(r);for(let i=0;i<gas.pos.length/3;i++){const d=dirs[i],radius=.45+((i*37)%101)/101*4.1,compressed=radius<r?radius/(1+.18*pv("density",1)):radius;gas.pos[i*3]=d.x*compressed;gas.pos[i*3+1]=d.y*compressed;gas.pos[i*3+2]=d.z*compressed;}gas.geo.attributes.position.needsUpdate=true;});
     } else if (id === "densitywaves") {
       const cloud=pointCloud(low?1800:5200,new THREE.PointsMaterial({color:0xc4d9f5,size:low?.022:.03,transparent:true,opacity:.82,depthWrite:false}));
       const arms=3;
       const armLines=Array.from({length:arms},(_,a)=>path(u=>{const ang=u*5.8*Math.PI+a*2*Math.PI/arms,r=.4+u*4.2;return new THREE.Vector3(Math.cos(ang)*r,0,Math.sin(ang)*r);},240));
-      moving.push(t=>{for(let i=0;i<cloud.pos.length/3;i++){const u=i/(cloud.pos.length/3),r=.35+Math.sqrt(u)*4.3,omega=.72/Math.pow(r,.5),a=i*2.39996+t*omega+Math.log(r)*1.5;cloud.pos[i*3]=Math.cos(a)*r;cloud.pos[i*3+1]=0;cloud.pos[i*3+2]=Math.sin(a)*r;}armLines.forEach((l,a)=>{l.rotation.y=t*.12+a*0;});cloud.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<cloud.pos.length/3;i++){const u=i/(cloud.pos.length/3),r=.35+Math.sqrt(u)*4.3,omega=.72*Math.sqrt(pv("mass",1))*pv("rotation",1)/Math.pow(r,.5),a=i*2.39996+t*omega+Math.log(r)*1.5;cloud.pos[i*3]=Math.cos(a)*r;cloud.pos[i*3+1]=0;cloud.pos[i*3+2]=Math.sin(a)*r;}armLines.forEach((l,a)=>{l.rotation.y=t*.12+a*0;});cloud.geo.attributes.position.needsUpdate=true;});
     } else if (id === "differential") {
       const cloud=pointCloud(low?1800:5200,new THREE.PointsMaterial({color:0xc4d9f5,size:low?.022:.03,transparent:true,opacity:.82,depthWrite:false}));
       const initial=Array.from({length:cloud.pos.length/3},(_,i)=>({r:.35+Math.sqrt(i/(cloud.pos.length/3))*4.3,a:i*2.39996}));
-      moving.push(t=>{for(let i=0;i<cloud.pos.length/3;i++){const q=initial[i],omega=.9/Math.pow(q.r,1.5),a=q.a+t*omega;cloud.pos[i*3]=Math.cos(a)*q.r;cloud.pos[i*3+1]=0;cloud.pos[i*3+2]=Math.sin(a)*q.r;}cloud.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<cloud.pos.length/3;i++){const q=initial[i],omega=.9*Math.sqrt(pv("mass",1))*pv("rotation",1)/Math.pow(q.r,1.5),a=q.a+t*omega;cloud.pos[i*3]=Math.cos(a)*q.r;cloud.pos[i*3+1]=0;cloud.pos[i*3+2]=Math.sin(a)*q.r;}cloud.geo.attributes.position.needsUpdate=true;});
     } else if (id === "bar") {
       const disk=pointCloud(low?1500:4300,new THREE.PointsMaterial({color:0xffd2a4,size:low?.022:.03,transparent:true,opacity:.82,depthWrite:false}));
       const bar=sphere(.24,hotMat);bar.scale.set(4.2,.48,.62);
-      moving.push(t=>{const phi=t*.035;for(let i=0;i<disk.pos.length/3;i++){const u=i/(disk.pos.length/3),r=.25+u*4.25,a=i*2.39996+t*.12,elongation=1+.24*Math.cos(2*(a-phi));const x=Math.cos(a)*r*elongation,z=Math.sin(a)*r*(1-.12*Math.cos(2*(a-phi)));disk.pos[i*3]=x*Math.cos(phi)-z*Math.sin(phi);disk.pos[i*3+1]=Math.sin(a*2)*.035;disk.pos[i*3+2]=x*Math.sin(phi)+z*Math.cos(phi);}disk.geo.attributes.position.needsUpdate=true;bar.rotation.y=phi;});
+      moving.push(t=>{const phi=t*.035*pv("rotation",1);for(let i=0;i<disk.pos.length/3;i++){const u=i/(disk.pos.length/3),r=.25+u*4.25,a=i*2.39996+t*.12*Math.sqrt(pv("mass",1)),elongation=1+.24*Math.cos(2*(a-phi));const x=Math.cos(a)*r*elongation,z=Math.sin(a)*r*(1-.12*Math.cos(2*(a-phi)));disk.pos[i*3]=x*Math.cos(phi)-z*Math.sin(phi);disk.pos[i*3+1]=Math.sin(a*2)*.035;disk.pos[i*3+2]=x*Math.sin(phi)+z*Math.cos(phi);}disk.geo.attributes.position.needsUpdate=true;bar.rotation.y=phi;});
     } else if (id === "streams") {
       sphere(.42,hotMat);const debris=pointCloud(low?800:2400,new THREE.PointsMaterial({color:0xb8d2f4,size:.045,transparent:true,opacity:.9,depthWrite:false}));
-      moving.push(t=>{for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),side=i%2?1:-1;debris.pos[i*3]=side*(.55+u*5.1);debris.pos[i*3+1]=Math.sin(u*9+t*.1)*(.08+u*.3);debris.pos[i*3+2]=Math.cos(u*7+t*.1)*(.08+u*.3);}debris.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<debris.pos.length/3;i++){const u=i/(debris.pos.length/3),side=i%2?1:-1,tidal=Math.sqrt(pv("mass",1));debris.pos[i*3]=side*(.55+u*5.1*tidal);debris.pos[i*3+1]=Math.sin(u*9+t*.1)*(.08+u*.3);debris.pos[i*3+2]=Math.cos(u*7+t*.1)*(.08+u*.3);}debris.geo.attributes.position.needsUpdate=true;});
     } else if (id === "warp") {
       const disk=pointCloud(low?1300:3800,new THREE.PointsMaterial({color:0xaec8f2,size:.044,transparent:true,opacity:.9,depthWrite:false}));
-      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const u=i/(disk.pos.length/3),r=.25+Math.sqrt(u)*4.2,a=i*2.39996+t*.22;disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.pow(r/4.5,2)*.75*Math.sin(a*.5+t*.12);disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<disk.pos.length/3;i++){const u=i/(disk.pos.length/3),r=.25+Math.sqrt(u)*4.2,a=i*2.39996+t*.22;disk.pos[i*3]=Math.cos(a)*r;disk.pos[i*3+1]=Math.pow(r/4.5,2)*.75*pv("strength",1)*Math.sin(a*.5+t*.12);disk.pos[i*3+2]=Math.sin(a)*r;}disk.geo.attributes.position.needsUpdate=true;});
     } else if (id === "protostar") {
       const proto=sphere(.55,hotMat),disk=ring(1.4,.08,0xffb77a,.45);disk.scale.set(1.8,.48,1.8);
       const cloud=pointCloud(low?1000:2800,new THREE.PointsMaterial({color:0xb8cbe0,size:.05,transparent:true,opacity:.75,depthWrite:false}));
-      moving.push((t,p)=>{const collapse=1-.45*THREE.MathUtils.smoothstep(p,0,1);proto.scale.setScalar(1+(1-collapse)*.55);disk.rotation.z=t*.18;for(let i=0;i<cloud.pos.length/3;i++){const u=i/(cloud.pos.length/3),a=i*2.39996+t*.12,r=(2.2+u*3.1)*collapse;cloud.pos[i*3]=Math.cos(a)*r;cloud.pos[i*3+1]=Math.sin(a*3)*.3;cloud.pos[i*3+2]=Math.sin(a)*r;}cloud.geo.attributes.position.needsUpdate=true;});
+      moving.push((t,p)=>{const collapse=1-.45*THREE.MathUtils.smoothstep(p,0,1)*pv("mass",1)/Math.max(.2,pv("accretion",1));proto.scale.setScalar(1+(1-collapse)*.55);disk.rotation.z=t*.18*pv("accretion",1);for(let i=0;i<cloud.pos.length/3;i++){const u=i/(cloud.pos.length/3),a=i*2.39996+t*.12,r=(2.2+u*3.1)*collapse;cloud.pos[i*3]=Math.cos(a)*r;cloud.pos[i*3+1]=Math.sin(a*3)*.3;cloud.pos[i*3+2]=Math.sin(a)*r;}cloud.geo.attributes.position.needsUpdate=true;});
     } else if (id === "convection") {
       const star=sphere(1.65,hotMat);
       const cells=pointCloud(low?1800:5200,new THREE.PointsMaterial({color:0xffd6a6,size:low?.022:.03,transparent:true,opacity:.56,depthWrite:false}));
       const surface=Array.from({length:cells.pos.length/3},(_,i)=>({u:(i*0.61803398875)%1,v:Math.acos(2*((i*0.754877666)%1)-1),phase:i*2.39996}));
-      moving.push(t=>{star.rotation.y=t*.018;for(let i=0;i<cells.pos.length/3;i++){const q=surface[i],lat=q.v,lon=q.phase+t*(.08+.025*Math.sin(lat));const r=1.654+.012*Math.sin(q.phase*7+t*.7)*Math.sin(lat*9);cells.pos[i*3]=r*Math.sin(lat)*Math.cos(lon);cells.pos[i*3+1]=r*Math.cos(lat);cells.pos[i*3+2]=r*Math.sin(lat)*Math.sin(lon);}cells.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{star.rotation.y=t*.018;for(let i=0;i<cells.pos.length/3;i++){const q=surface[i],lat=q.v,lon=q.phase+t*(.08+.025*Math.sin(lat))*pv("rotation",1);const r=1.654+.012*Math.sin(q.phase*7+t*.7)*Math.sin(lat*9)*pv("temperature",1);cells.pos[i*3]=r*Math.sin(lat)*Math.cos(lon);cells.pos[i*3+1]=r*Math.cos(lat);cells.pos[i*3+2]=r*Math.sin(lat)*Math.sin(lon);}cells.geo.attributes.position.needsUpdate=true;});
     } else if (id === "planetary") {
       sphere(.28,new THREE.MeshBasicMaterial({color:0xf4f8ff}));
       const shell=pointCloud(low?2200:6800,new THREE.PointsMaterial({color:0x8bcfff,size:low?.024:.032,transparent:true,opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending}));
       const dirs:Array<THREE.Vector3>=[];
       for(let i=0;i<shell.pos.length/3;i++){const y=Math.random()*2-1,a=Math.random()*Math.PI*2,q=Math.sqrt(1-y*y);dirs.push(new THREE.Vector3(Math.cos(a)*q,y,Math.sin(a)*q));}
-      moving.push((t,p)=>{const expansion=.8+1.9*THREE.MathUtils.smoothstep(p,0,1);for(let i=0;i<shell.pos.length/3;i++){const d=dirs[i],bipolar=1+.55*Math.pow(Math.abs(d.y),3),r=expansion*bipolar*(.94+.06*Math.sin(i*1.73));shell.pos[i*3]=d.x*r*.78;shell.pos[i*3+1]=d.y*r*1.28;shell.pos[i*3+2]=d.z*r*.78;}shell.geo.attributes.position.needsUpdate=true;});
+      moving.push((t,p)=>{const expansion=.8+1.9*THREE.MathUtils.smoothstep(p,0,1)*pv("speed",1);for(let i=0;i<shell.pos.length/3;i++){const d=dirs[i],bipolar=1+.55*Math.pow(Math.abs(d.y),3),r=expansion*bipolar*(.94+.06*Math.sin(i*1.73));shell.pos[i*3]=d.x*r*.78;shell.pos[i*3+1]=d.y*r*1.28;shell.pos[i*3+2]=d.z*r*.78;}shell.geo.attributes.position.needsUpdate=true;});
     } else if (id === "crystal") {
       sphere(1.5,new THREE.MeshPhysicalMaterial({color:0x8fcaff,transparent:true,opacity:.16,roughness:.2,metalness:.1}));
       const pts:THREE.Vector3[]=[];for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)for(let z=-5;z<=5;z++)if(x*x+y*y+z*z<=25)pts.push(new THREE.Vector3(x*.23,y*.23,z*.23));
@@ -248,15 +276,15 @@ function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showL
       moving.push((t,p)=>{group.rotation.y=t*.025;const q=THREE.MathUtils.smoothstep(p,.1,.9);(crystal.obj.material as THREE.PointsMaterial).opacity=.35+q*.6;});
     } else if (id === "wind") {
       sphere(1.0,hotMat);const wind=pointCloud(low?1000:3000,new THREE.PointsMaterial({color:0xffd2a3,size:.045,transparent:true,opacity:.82,depthWrite:false}));
-      moving.push(t=>{for(let i=0;i<wind.pos.length/3;i++){const u=(i/(wind.pos.length/3)+t*.035)%1,a=i*2.39996;const r=1.15+u*4.5;wind.pos[i*3]=Math.cos(a)*r;wind.pos[i*3+1]=Math.sin(a*1.7+t)*r*.18;wind.pos[i*3+2]=Math.sin(a)*r;}wind.geo.attributes.position.needsUpdate=true;});
+      moving.push(t=>{for(let i=0;i<wind.pos.length/3;i++){const u=(i/(wind.pos.length/3)+t*.035)%1,a=i*2.39996;const r=1.15+u*4.5*pv("speed",1);wind.pos[i*3]=Math.cos(a)*r;wind.pos[i*3+1]=Math.sin(a*1.7+t)*r*.18;wind.pos[i*3+2]=Math.sin(a)*r;}wind.geo.attributes.position.needsUpdate=true;});
     } else if (id === "starquake") {
       const star=sphere(1.45,new THREE.MeshPhysicalMaterial({color:0x9dcfff,emissive:0x183f9a,emissiveIntensity:.35,roughness:.24}));
       const cracks:THREE.Line[]=[];for(let i=0;i<12;i++){const a=i*Math.PI/6;cracks.push(path(u=>new THREE.Vector3(Math.cos(a)*1.45*Math.cos(u*1.1),Math.sin(u*1.1)*1.45,Math.sin(a)*1.45*Math.cos(u*1.1)),70));}
-      moving.push((t,p)=>{const q=THREE.MathUtils.smoothstep(p,.45,.55);star.scale.set(1+q*.04,1-q*.03,1+q*.04);cracks.forEach(c=>{(c.material as THREE.LineBasicMaterial).opacity=.12+q*.62;});});
+      moving.push((t,p)=>{const q=THREE.MathUtils.smoothstep(p,.45,.55);star.scale.set(1+q*.04*pv("strength",1)*pv("field",1),1-q*.03*pv("strength",1),1+q*.04*pv("strength",1));cracks.forEach(c=>{(c.material as THREE.LineBasicMaterial).opacity=.12+q*.62;});});
     } else if (id === "glitch") {
       const star=sphere(1.15,hotMat);const marker=ring(1.5,.028,0xd5efff,.7);
       const beam=sphere(.06,new THREE.MeshBasicMaterial({color:0xffffff}));beam.position.x=1.4;
-      moving.push((t,p)=>{const glitch=THREE.MathUtils.smoothstep(p,.48,.52);const spin=t*(.42+glitch*.16);star.rotation.y=spin;marker.rotation.z=spin;beam.position.set(1.42*Math.cos(spin),0,1.42*Math.sin(spin));});
+      moving.push((t,p)=>{const glitch=THREE.MathUtils.smoothstep(p,.48,.52);const spin=t*pv("rotation",1)*(.42+glitch*.16*pv("strength",1));star.rotation.y=spin;marker.rotation.z=spin;beam.position.set(1.42*Math.cos(spin),0,1.42*Math.sin(spin));});
     } else if (id === "hotspots") {
       const rotatingStar = new THREE.Group(); group.add(rotatingStar);
       const starMesh = new THREE.Mesh(new THREE.SphereGeometry(1.2, low ? 40 : 72, low ? 28 : 48), new THREE.MeshPhysicalMaterial({color:0x5e8fca,roughness:.32,metalness:.08,clearcoat:.5}));
@@ -264,10 +292,10 @@ function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showL
       const spots=[new THREE.Mesh(new THREE.SphereGeometry(.19,24,16),new THREE.MeshBasicMaterial({color:0xfff0c7})),new THREE.Mesh(new THREE.SphereGeometry(.16,24,16),new THREE.MeshBasicMaterial({color:0xffd69a}))];
       spots[0].position.set(.55,.96,.35); spots[1].position.set(-.55,-.96,-.35);
       spots.forEach(spot=>rotatingStar.add(spot));
-      moving.push(t=>{rotatingStar.rotation.set(.28, t*.62, .08);});
+      moving.push(t=>{rotatingStar.rotation.set(THREE.MathUtils.degToRad(pv("inclination",35)), t*.62*pv("rotation",1), .08);});
     } else if (id === "cooling") {
       const shells=[1.5,1.15,.72].map((r,i)=>sphere(r,new THREE.MeshPhysicalMaterial({color:[0x9ddcff,0x557bb8,0x23375d][i],transparent:true,opacity:.2+i*.08,roughness:.25,side:THREE.DoubleSide})));
-      moving.push((t,p)=>{const heat=1-THREE.MathUtils.smoothstep(p,0,1);(shells[0].material as THREE.MeshPhysicalMaterial).emissive.setRGB(.05+.35*heat,.08+.5*heat,.12+.7*heat);});
+      moving.push((t,p)=>{const heat=pv("temperature",1)*(1-THREE.MathUtils.smoothstep(p,0,1))/Math.sqrt(pv("mass",1));(shells[0].material as THREE.MeshPhysicalMaterial).emissive.setRGB(.05+.35*heat,.08+.5*heat,.12+.7*heat);});
     } else if (id === "interior") {
       sphere(1.55,new THREE.MeshPhysicalMaterial({color:0x4976b8,transparent:true,opacity:.22,side:THREE.DoubleSide}));
       sphere(1.12,new THREE.MeshPhysicalMaterial({color:0x8ebce8,transparent:true,opacity:.32,side:THREE.DoubleSide}));
@@ -322,31 +350,30 @@ export function ExtendedLabsPage() {
   const [group,setGroup]=useState<Group>(GROUPS[0]);
   const [selected,setSelected]=useState(LABS[0].id);
   const [progress,setProgress]=useState(0);
-  const [running,setRunning]=useState(true);
-  const [showLines,setShowLines]=useState(true);
-  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>Math.min(1,v+0.002)),80);return()=>window.clearInterval(id);},[running]);
-  useEffect(()=>{if(progress>=1)setRunning(false);},[progress]);
+  
+  const [showLines,setShowLines]=useState(true);\n  const [parameters,setParameters]=useState<Record<string,number>>(()=>Object.fromEntries(LABS.flatMap(x=>(PARAMS[x.id]??[]).map(p=>[x.id+":"+p.key,p.value]))));
+  useEffect(()=>{const id=window.setInterval(()=>setProgress(v=>(v+0.002)%1),80);return()=>window.clearInterval(id);},[]);
+
   const lab=useMemo(()=>LABS.find(x=>x.id===selected)??LABS[0],[selected]);
   const entries=LABS.filter(x=>x.group===group);
   return <div className="space-y-6 p-4 sm:p-8 lg:p-10">
     <PageHeader index="25" title="Расширенная астрофизическая лаборатория" kicker="Пять направлений · 25 новых экспериментов">Дополнительные эксперименты к существующим лабораториям. Выбирайте явление, меняйте параметры и наблюдайте качественную интерактивную 3D-модель. Это наглядные модели, а не полноценные численные расчёты гидродинамики или общей теории относительности.</PageHeader>
-    <div className="flex flex-wrap gap-2">{GROUPS.map(g=><button key={g} type="button" onClick={()=>{setGroup(g);setSelected(LABS.find(x=>x.group===g)!.id);setProgress(0);setRunning(true);}} className={`rounded-md border px-3 py-2 text-xs transition-colors ${group===g?"border-cyan-300/40 bg-cyan-300/10 text-cyan-100":"border-glass-border text-muted-foreground hover:bg-accent"}`}>{g}</button>)}</div>
+    <div className="flex flex-wrap gap-2">{GROUPS.map(g=><button key={g} type="button" onClick={()=>{setGroup(g);setSelected(LABS.find(x=>x.group===g)!.id);setProgress(0);}} className={`rounded-md border px-3 py-2 text-xs transition-colors ${group===g?"border-cyan-300/40 bg-cyan-300/10 text-cyan-100":"border-glass-border text-muted-foreground hover:bg-accent"}`}>{g}</button>)}</div>
     <div className="grid gap-4 xl:grid-cols-[290px_minmax(0,1fr)]">
       <Panel title={group}>
-        <div className="max-h-[610px] space-y-1 overflow-y-auto pr-1">{entries.map((item,i)=><button key={item.id} type="button" onClick={()=>{setSelected(item.id);setProgress(0);setRunning(true);}} className={`w-full rounded-md border px-3 py-3 text-left transition-colors ${selected===item.id?"border-primary/40 bg-primary/10 text-foreground":"border-transparent text-muted-foreground hover:bg-accent/70"}`}><span className="mr-2 font-mono text-[10px] opacity-50">0{i+1}</span><span className="text-sm">{item.title}</span></button>)}</div>
+        <div className="max-h-[610px] space-y-1 overflow-y-auto pr-1">{entries.map((item,i)=><button key={item.id} type="button" onClick={()=>{setSelected(item.id);setProgress(0);}} className={`w-full rounded-md border px-3 py-3 text-left transition-colors ${selected===item.id?"border-primary/40 bg-primary/10 text-foreground":"border-transparent text-muted-foreground hover:bg-accent/70"}`}><span className="mr-2 font-mono text-[10px] opacity-50">0{i+1}</span><span className="text-sm">{item.title}</span></button>)}</div>
       </Panel>
       <div className="space-y-4">
         <Panel title={lab.title}>
           <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{lab.summary}</p>
-          <Scene key={lab.id} lab={lab} progress={progress} showLines={showLines}/>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><button type="button" onClick={()=>{if(progress>=1)setProgress(0);setRunning(v=>!v);}} className="rounded-md border border-primary/30 px-3 py-2 text-xs text-primary hover:bg-primary/10">{running?"Пауза":"Продолжить"}</button><button type="button" onClick={()=>{setProgress(0);setRunning(false);setShowLines(true);}} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сначала</button><button type="button" onClick={()=>{setRunning(false);setProgress(v=>Math.min(1,v+0.05));}} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Шаг +5%</button><button type="button" onClick={()=>setShowLines(v=>!v)} className={`rounded-md border px-3 py-2 text-xs ${showLines?"border-cyan-300/40 text-cyan-100":"border-glass-border text-muted-foreground"}`}>{showLines?"Скрыть линии":"Показать линии"}</button></div><span className="font-mono text-xs text-muted-foreground">Время модели: {(progress*100).toFixed(0)}%</span></div>
+          <Scene key={lab.id} lab={lab} progress={progress} showLines={showLines} parameters={Object.fromEntries((PARAMS[lab.id]??[]).map(p=>[p.key,parameters[lab.id+":"+p.key]??p.value]))}/>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">Изменяйте физические условия — модель пересчитывает движение.</span><button type="button" onClick={()=>setParameters(current=>({...current,...Object.fromEntries((PARAMS[lab.id]??[]).map(p=>[lab.id+":"+p.key,p.value]))}))} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сбросить параметры</button></div>
         </Panel>
-        <Panel title="Ход эксперимента"><div className="space-y-3"><SliderField id="extended-progress" label="Стадия процесса" value={progress} min={0} max={1} step={.01} displayValue={(progress*100).toFixed(0)+"%"} onChange={v=>{setProgress(v);setRunning(false);}}/><p className="text-xs leading-relaxed text-muted-foreground">Перемотка останавливает процесс на выбранном этапе. Кнопка «Шаг +5%» продвигает модель вручную.</p></div></Panel>
-        <div className="grid gap-3 sm:grid-cols-2"><ValueCard label="Направление" value={group} note="Раздел лаборатории."/><ValueCard label="Положение процесса" value={(progress*100).toFixed(0)} unit="%" note="Условная стадия визуальной модели."/></div>
+        <Panel title="Физические параметры"><div className="grid gap-5 sm:grid-cols-2">{(PARAMS[lab.id]??[]).map(p=><SliderField key={p.key} id={lab.id+"-"+p.key} label={p.label} value={parameters[lab.id+":"+p.key]??p.value} min={p.min} max={p.max} step={p.step} displayValue={(parameters[lab.id+":"+p.key]??p.value).toFixed(p.step<1?1:0)+" "+p.unit} hint={p.hint} onChange={v=>setParameters(current=>({...current,[lab.id+":"+p.key]:v}))}/>)}</div><p className="mt-4 text-xs leading-relaxed text-muted-foreground">Параметры относятся только к выбранному явлению. Значения меняют соответствующие скорости, масштабы и динамику модели; это качественная физическая модель, не высокоточный численный решатель.</p></Panel>
         <ExperimentGuide title="Физический механизм" reference="Сначала посмотрите на движение в сцене. Ниже — простое объяснение того, что именно происходит." observe={lab.summary} mechanism={lab.mechanism} limits="Визуальная 3D-модель предназначена для изучения качественной геометрии и динамики. Она не заменяет численное моделирование с реальными начальными условиями."/>
         <Panel title="Формула и физический смысл"><div className="font-mono text-lg text-primary">{lab.formula}</div><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lab.mechanism}</p></Panel>
       </div>
     </div>
-    <Panel title="Все 25 дополнений"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{LABS.map((item,i)=><button type="button" key={item.id} onClick={()=>{setGroup(item.group);setSelected(item.id);setProgress(0);setRunning(true);}} className="rounded-md border border-glass-border p-3 text-left hover:border-primary/30 hover:bg-accent/40"><div className="text-[10px] uppercase tracking-wider text-primary">{item.group}</div><div className="mt-1 text-sm">{String(i+1).padStart(2,"0")} · {item.title}</div></button>)}</div></Panel>
+    <Panel title="Все 25 дополнений"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{LABS.map((item,i)=><button type="button" key={item.id} onClick={()=>{setGroup(item.group);setSelected(item.id);setProgress(0);}} className="rounded-md border border-glass-border p-3 text-left hover:border-primary/30 hover:bg-accent/40"><div className="text-[10px] uppercase tracking-wider text-primary">{item.group}</div><div className="mt-1 text-sm">{String(i+1).padStart(2,"0")} · {item.title}</div></button>)}</div></Panel>
   </div>;
 }
