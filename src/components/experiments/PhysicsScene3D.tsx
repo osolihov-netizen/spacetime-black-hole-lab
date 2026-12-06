@@ -542,15 +542,19 @@ export function PhysicsScene3D({
         return line;
       });
 
-      // Gravitational waves: the same clean expanding ripple treatment used
-      // in the earlier neutron-star scene. They are emitted by the binary and
-      // propagate radially in the orbital plane; they never orbit the remnant.
-      const waveRings = [0.08, 0.26, 0.44, 0.62].map((launch, i) => {
-        const mesh = ring(1, i < 2 ? 0.022 : 0.016, i % 2 ? 0x9d8cff : 0x68dfff, 0);
-        mesh.rotation.x = Math.PI / 2;
-        mesh.visible = false;
-        return { launch, mesh, material: mesh.material as THREE.MeshBasicMaterial };
+      // Gravitational waves are shown as a distortion travelling through
+      // spacetime itself, not as glowing circular line-rings. A fine 3D grid
+      // is displaced by a short outgoing wave packet centred on the binary.
+      const spacetimeGrid = new THREE.PlaneGeometry(18, 18, 112, 112);
+      spacetimeGrid.rotateX(-Math.PI / 2);
+      const gridBase = new Float32Array(spacetimeGrid.attributes.position.array as ArrayLike<number>);
+      const gridMaterial = new THREE.MeshBasicMaterial({
+        color: 0x76baff, wireframe: true, transparent: true, opacity: 0.2,
+        depthWrite: false, blending: THREE.AdditiveBlending,
       });
+      const gridWave = new THREE.Mesh(spacetimeGrid, gridMaterial);
+      gridWave.position.y = -0.78;
+      scene.add(gridWave);
 
       // Tidal bridge particles are pulled between the stars before contact.
       const bridgeCount = isLowMemory ? 160 : 520;
@@ -675,17 +679,23 @@ export function PhysicsScene3D({
         }
         (bridgeGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-        // Outgoing wavefronts remain centred on the binary barycentre.
-        // Each ripple expands monotonically; no rotation or post-merger orbit.
-        waveRings.forEach(({ launch, mesh, material }) => {
-          const age = p - launch;
-          if (age <= 0) { mesh.visible = false; return; }
-          const radius = 0.48 + age * 9.4;
-          mesh.visible = radius < 9.4;
-          mesh.position.set(0, 0, 0);
-          mesh.scale.set(radius, radius, 1);
-          material.opacity = mesh.visible ? 0.42 * Math.max(0, 1 - radius / 10.2) : 0;
-        });
+        // A finite wave packet moves outward through the spacetime grid.
+        // The grid is the medium being distorted; no solid rings or orbiting waves.
+        const waveAge = THREE.MathUtils.clamp((p - 0.04) / 0.96, 0, 1);
+        const waveRadius = 0.35 + waveAge * 12.5;
+        const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
+        for (let v = 0; v < gridPositions.count; v++) {
+          const x = gridBase[v * 3], z = gridBase[v * 3 + 2];
+          const radius = Math.sqrt(x * x + z * z);
+          const distance = radius - waveRadius;
+          const packet = Math.exp(-(distance * distance) / 0.62);
+          const carrier = Math.sin(distance * 5.2 - t * 0.8);
+          const angular = 0.72 + 0.28 * Math.cos(Math.atan2(z, x) * 2 - 0.7);
+          gridPositions.setZ(v, packet * carrier * 0.24 * angular);
+        }
+        gridPositions.needsUpdate = true;
+        spacetimeGrid.computeVertexNormals();
+        gridMaterial.opacity = p > 0.03 && waveRadius < 13.2 ? 0.22 : 0.035;
 
         const ejectaAge = Math.max(0, p - 0.73);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
