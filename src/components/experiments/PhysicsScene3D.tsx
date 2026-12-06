@@ -93,7 +93,7 @@ export function PhysicsScene3D({
     const overviewRaymarch = ["black-hole", "relativistic-jets", "gravitational-lensing", "spaghettification", "spacetime"].includes(variant);
     const rayHoleRadius = variant === "black-hole" ? 1.18 : variant === "relativistic-jets" ? 0.9 : variant === "gravitational-lensing" ? 0.76 : variant === "spacetime" ? 0.78 : variant === "spaghettification" ? 0.82 : 1.35;
     const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
-    const isLowMemory = isMobile || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
+    const isLowMemory = isMobile || (variant !== "kilonova" && (((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4)));
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !isLowMemory, alpha: true, powerPreference: isLowMemory ? "low-power" : "high-performance" });
@@ -474,45 +474,63 @@ export function PhysicsScene3D({
       });
       camera.position.set(0, 6.7, 12.4);
     } else if (variant === "kilonova") {
-      // Binary neutron-star inspiral: orbiting compact stars, outgoing GW fronts,
-      // tidal matter and post-merger ejecta. This is a visual model, not an NR solver.
-      const starGeometry = new THREE.SphereGeometry(0.54, isLowMemory ? 48 : 96, isLowMemory ? 32 : 64);
-      const starMaterial = (bright: number, dark: number) => new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uBright: { value: new THREE.Color(bright) }, uDark: { value: new THREE.Color(dark) } },
-        vertexShader: `
-          varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
-          void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }
-        `,
-        fragmentShader: `
-          uniform float uTime; uniform vec3 uBright; uniform vec3 uDark;
-          varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
-          void main(){
-            float bands=sin(vUv.y*78.0+sin(vUv.x*31.0+uTime*.12)*2.2);
-            float grain=sin(vUv.x*260.0+sin(vUv.y*190.0)*2.0)*sin(vUv.y*230.0);
-            float hot=smoothstep(-.35,.85,bands*.52+grain*.12);
-            float limb=.42+.58*max(dot(normalize(vNormal),normalize(vView)),0.0);
-            vec3 c=mix(uDark,uBright,hot)*limb;
-            c += uBright*pow(max(dot(normalize(vNormal),normalize(vView)),0.0),7.0)*.32;
-            gl_FragColor=vec4(c,1.0);
+      // High-detail neutron-star photospheres with procedural surface texture,
+      // layered atmosphere, turbulent corona and luminous magnetic prominences.
+      const neutronCanvas = document.createElement("canvas");
+      neutronCanvas.width = 1024; neutronCanvas.height = 512;
+      const neutronCtx = neutronCanvas.getContext("2d");
+      if (neutronCtx) {
+        const image = neutronCtx.createImageData(neutronCanvas.width, neutronCanvas.height);
+        for (let y = 0; y < neutronCanvas.height; y++) {
+          for (let x = 0; x < neutronCanvas.width; x++) {
+            const u = x / neutronCanvas.width, v = y / neutronCanvas.height;
+            const broad = Math.sin(u * 42 + Math.sin(v * 19) * 2.4) * 0.28;
+            const mid = Math.sin(v * 83 + Math.sin(u * 67) * 1.8) * 0.19;
+            const fine = Math.sin(u * 211 + Math.sin(v * 173) * 2.2) * Math.sin(v * 197) * 0.12;
+            const turbulence = Math.sin((u + v) * 390 + Math.sin(u * 151 - v * 127) * 2.1) * 0.07;
+            const heat = THREE.MathUtils.clamp(0.58 + broad + mid + fine + turbulence, 0, 1);
+            const k = (y * neutronCanvas.width + x) * 4;
+            image.data[k] = 90 + heat * 155;
+            image.data[k + 1] = 125 + heat * 125;
+            image.data[k + 2] = 190 + heat * 65;
+            image.data[k + 3] = 255;
           }
-        `,
+        }
+        neutronCtx.putImageData(image, 0, 0);
+        const hotSpot = neutronCtx.createRadialGradient(360, 210, 8, 360, 210, 170);
+        hotSpot.addColorStop(0, "rgba(255,255,255,0.62)");
+        hotSpot.addColorStop(0.35, "rgba(180,220,255,0.24)");
+        hotSpot.addColorStop(1, "rgba(90,150,255,0)");
+        neutronCtx.fillStyle = hotSpot; neutronCtx.fillRect(0, 0, 1024, 512);
+      }
+      const neutronTexture = new THREE.CanvasTexture(neutronCanvas);
+      neutronTexture.colorSpace = THREE.SRGBColorSpace;
+      neutronTexture.wrapS = THREE.RepeatWrapping;
+      neutronTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+      const starA = sphere(0.56, 0xb9e7ff, 0.1, 0.28, 0x3c8fff);
+      const starB = sphere(0.53, 0xc9c5ff, 0.1, 0.28, 0x665bff);
+      [starA, starB].forEach((star, i) => {
+        const material = star.material as THREE.MeshPhysicalMaterial;
+        material.map = neutronTexture;
+        material.color.set(i === 0 ? 0xb8dfff : 0xc9c5ff);
+        material.emissive.set(i === 0 ? 0x245bff : 0x5038d8);
+        material.emissiveIntensity = 1.35;
+        material.roughness = 0.24;
+        material.clearcoat = 0.95;
+        material.clearcoatRoughness = 0.12;
+        material.needsUpdate = true;
       });
-      const starA = new THREE.Mesh(starGeometry, starMaterial(0xc9efff, 0x2763a7));
-      const starB = new THREE.Mesh(starGeometry.clone(), starMaterial(0xd8d5ff, 0x493c9a));
-      scene.add(starA, starB);
-      const starGlow = (color: number, scale: number) => {
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false }));
-        sprite.scale.setScalar(scale);
-        return sprite;
-      };
-      const glowA = starGlow(0x7acfff, 3.8), glowB = starGlow(0x8d8cff, 3.5);
-      starA.add(glowA); starB.add(glowB);
-      const remnantGeometry = new THREE.SphereGeometry(0.78, isLowMemory ? 48 : 96, isLowMemory ? 32 : 64);
-      const remnant = new THREE.Mesh(remnantGeometry, starMaterial(0xffe4bd, 0x8a3d83));
+      const remnant = sphere(0.82, 0xffe0f1, 0.08, 0.18, 0xb44dff);
+      const remnantMaterial = remnant.material as THREE.MeshPhysicalMaterial;
+      remnantMaterial.map = neutronTexture;
+      remnantMaterial.color.set(0xffd8f3);
+      remnantMaterial.emissive.set(0x8f2bff);
+      remnantMaterial.emissiveIntensity = 1.9;
+      remnantMaterial.roughness = 0.18;
+      remnantMaterial.needsUpdate = true;
       remnant.scale.setScalar(0.001);
-      scene.add(remnant);
-      const remnantGlow = starGlow(0xffa6d5, 5.2);
-      remnant.add(remnantGlow);
+      remnant.visible = false;
 
       // Faint orbital trails make the curved inspiral legible without drawing a static circle.
       const trailCount = 150;
@@ -524,23 +542,18 @@ export function PhysicsScene3D({
         return line;
       });
 
-      // Gravitational waves are outgoing, non-rotating wavefronts centred on the
-      // binary barycentre. Once emitted, each front keeps travelling outward,
-      // including after the stars have merged.
-      const waveFronts = [0.12, 0.30, 0.48, 0.65].map((launch, i) => {
-        const material = new THREE.MeshBasicMaterial({
-          color: i % 2 ? 0x9c8cff : 0x65d7ff, wireframe: true,
-          transparent: true, opacity: 0, depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        });
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, isLowMemory ? 24 : 40, isLowMemory ? 14 : 24), material);
+      // Gravitational waves: the same clean expanding ripple treatment used
+      // in the earlier neutron-star scene. They are emitted by the binary and
+      // propagate radially in the orbital plane; they never orbit the remnant.
+      const waveRings = [0.08, 0.26, 0.44, 0.62].map((launch, i) => {
+        const mesh = ring(1, i < 2 ? 0.022 : 0.016, i % 2 ? 0x9d8cff : 0x68dfff, 0);
+        mesh.rotation.x = Math.PI / 2;
         mesh.visible = false;
-        scene.add(mesh);
-        return { launch, mesh, material };
+        return { launch, mesh, material: mesh.material as THREE.MeshBasicMaterial };
       });
 
       // Tidal bridge particles are pulled between the stars before contact.
-      const bridgeCount = isLowMemory ? 100 : 360;
+      const bridgeCount = isLowMemory ? 160 : 520;
       const bridgePositions = new Float32Array(bridgeCount * 3);
       const bridgeSeeds = Array.from({ length: bridgeCount }, () => ({ u: Math.random(), side: (Math.random() - 0.5) * 0.22, phase: Math.random() * Math.PI * 2 }));
       const bridgeGeometry = new THREE.BufferGeometry();
@@ -551,7 +564,7 @@ export function PhysicsScene3D({
 
       // Ejecta is concentrated around the orbital plane; a small polar component
       // represents the faster, lower-mass outflow.
-      const ejectaCount = isLowMemory ? 420 : 1800;
+      const ejectaCount = isLowMemory ? 700 : 3000;
       const ejectaPositions = new Float32Array(ejectaCount * 3);
       const ejectaDirections = new Float32Array(ejectaCount * 3);
       const ejectaAngles = new Float32Array(ejectaCount);
@@ -573,13 +586,37 @@ export function PhysicsScene3D({
         ejectaSpeeds[i] = polar ? 3.6 + Math.random() * 3.2 : 1.0 + Math.random() * 2.8;
         ejectaPhases[i] = Math.random() * Math.PI * 2;
       }
+      const ejectaColors = new Float32Array(ejectaCount * 3);
+      for (let i = 0; i < ejectaCount; i++) {
+        const color = new THREE.Color().setHSL(ejectaPolar[i] ? 0.58 + Math.random() * 0.08 : 0.69 + Math.random() * 0.2, 0.72, 0.62 + Math.random() * 0.22);
+        ejectaColors[i * 3] = color.r; ejectaColors[i * 3 + 1] = color.g; ejectaColors[i * 3 + 2] = color.b;
+      }
       const ejectaGeometry = new THREE.BufferGeometry();
       ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
-      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xd5baff, size: isLowMemory ? 0.055 : 0.065, transparent: true, opacity: 0, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.11 : 0.14, transparent: true, opacity: 0, alphaTest: 0.015, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
       mergerLight.position.set(0, 0, 0);
+      const shockShell = new THREE.Mesh(
+        new THREE.SphereGeometry(1, isLowMemory ? 56 : 128, isLowMemory ? 36 : 88),
+        new THREE.ShaderMaterial({
+          uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+          transparent: true, side: THREE.BackSide, depthWrite: false,
+          blending: THREE.AdditiveBlending, toneMapped: false,
+          vertexShader: "varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vPos=position; gl_Position=projectionMatrix*mv; }",
+          fragmentShader: "uniform float uTime; uniform float uOpacity; varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.35); float turbulence=.55+.45*sin(vPos.y*31.0+uTime*5.5+sin(vPos.x*23.0-uTime*1.7)*2.5); float filaments=.5+.5*sin(vPos.z*47.0-uTime*4.0+sin(vPos.y*19.0)*2.0); vec3 c=mix(vec3(.12,.38,1.0),vec3(1.0,.76,.98),turbulence*.7+filaments*.3); gl_FragColor=vec4(c,rim*uOpacity*turbulence); }"
+        })
+      );
+      scene.add(shockShell);
+      const shockRing = ring(1, 0.055, 0xd8baff, 0);
+      shockRing.rotation.x = Math.PI / 2;
+      const flareCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.9, isLowMemory ? 40 : 88, isLowMemory ? 28 : 56),
+        new THREE.MeshBasicMaterial({ color: 0xffe9ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      scene.add(flareCore);
       const accretionDisk = new THREE.Mesh(
         new THREE.RingGeometry(0.95, 2.35, isLowMemory ? 64 : 128),
         new THREE.MeshBasicMaterial({ color: 0x9d6bba, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -607,10 +644,8 @@ export function PhysicsScene3D({
         starB.rotation.set(-t * 0.16, -angle + Math.PI, -t * 0.1);
         starA.scale.setScalar((1 + tidal * 0.08) * Math.max(0.001, fade));
         starB.scale.setScalar((1 + tidal * 0.08) * Math.max(0.001, fade));
-        (starA.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
-        (starB.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 0.9;
-        glowA.material.opacity = 0.38 * fade;
-        glowB.material.opacity = 0.38 * fade;
+        starA.rotation.y += 0.0015;
+        starB.rotation.y -= 0.0012;
 
         // Rebuild short, fading orbital trails from the recent curved trajectories.
         for (let s = 0; s < 2; s++) {
@@ -639,15 +674,16 @@ export function PhysicsScene3D({
         }
         (bridgeGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-        // Expanding shells are tied to the source event, not to the stars' rotation.
-        waveFronts.forEach(({ launch, mesh, material }) => {
+        // Outgoing wavefronts remain centred on the binary barycentre.
+        // Each ripple expands monotonically; no rotation or post-merger orbit.
+        waveRings.forEach(({ launch, mesh, material }) => {
           const age = p - launch;
           if (age <= 0) { mesh.visible = false; return; }
-          const waveRadius = 0.85 + age * 9.6;
-          mesh.visible = waveRadius < 9.2;
+          const radius = 0.48 + age * 9.4;
+          mesh.visible = radius < 9.4;
           mesh.position.set(0, 0, 0);
-          mesh.scale.setScalar(waveRadius);
-          material.opacity = mesh.visible ? 0.19 * (1 - waveRadius / 10.5) : 0;
+          mesh.scale.set(radius, radius, 1);
+          material.opacity = mesh.visible ? 0.42 * Math.max(0, 1 - radius / 10.2) : 0;
         });
 
         const ejectaAge = Math.max(0, p - 0.73);
@@ -669,9 +705,17 @@ export function PhysicsScene3D({
           ejectaPositions[i * 3 + 2] = ejectaDirections[i * 3 + 2] * age * flutter;
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+        const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.79) * (1 - THREE.MathUtils.smoothstep(p, 0.86, 0.98));
+        const shellRadius = 0.65 + THREE.MathUtils.smoothstep(p, 0.70, 0.91) * 5.8;
+        shockShell.scale.set(shellRadius, shellRadius * 0.82, shellRadius);
+        (shockShell.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
+        (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = flare * 0.78;
+        shockRing.scale.setScalar(0.45 + flare * 3.1);
+        (shockRing.material as THREE.MeshBasicMaterial).opacity = flare * 0.8;
+        flareCore.scale.setScalar(0.12 + flare * 1.9);
+        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.72;
         remnant.scale.setScalar(0.001 + remnantPhase * 1.08);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
-        (remnant.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.3;
         remnant.visible = p > 0.73;
         accretionDisk.material.opacity = THREE.MathUtils.smoothstep(p, 0.75, 0.92) * 0.2;
         accretionDisk.scale.setScalar(0.55 + remnantPhase * 0.8);
