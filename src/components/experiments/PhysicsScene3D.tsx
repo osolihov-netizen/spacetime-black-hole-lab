@@ -595,7 +595,7 @@ export function PhysicsScene3D({
 
       // Ejecta is concentrated around the orbital plane; a small polar component
       // represents the faster, lower-mass outflow.
-      const ejectaCount = isLowMemory ? 5200 : 30000;
+      const ejectaCount = isLowMemory ? 14000 : 110000;
       const ejectaPositions = new Float32Array(ejectaCount * 3);
       const ejectaDirections = new Float32Array(ejectaCount * 3);
       const ejectaAngles = new Float32Array(ejectaCount);
@@ -643,7 +643,7 @@ export function PhysicsScene3D({
       const ejectaGeometry = new THREE.BufferGeometry();
       ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
       ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
-      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.115 : 0.15, transparent: true, opacity: 0, alphaTest: 0.008, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.085 : 0.105, transparent: true, opacity: 0, alphaTest: 0.004, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
@@ -763,7 +763,7 @@ export function PhysicsScene3D({
 
         const ejectaAge = Math.max(0, p - 0.69);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.68, 0.82);
-        const ejectaExpansion = 2.65;
+        const ejectaExpansion = 4.15;
         ejectaMaterial.opacity = ejectaStrength * 0.98;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
@@ -821,9 +821,9 @@ export function PhysicsScene3D({
         accretionDisk.scale.setScalar(0.55 + remnantPhase * 0.8);
         mergerLight.intensity = 62 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
       });
-      camera.fov = 48;
+      camera.fov = 54;
       camera.updateProjectionMatrix();
-      camera.position.set(0, 8.2, 20.5);
+      camera.position.set(0, 11.5, 29.5);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
       const isKilonova = variant === "kilonova";
