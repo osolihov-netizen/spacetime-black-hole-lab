@@ -233,7 +233,6 @@ export function ExtendedLabsPage() {
   useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>v>=1?0:Math.min(1,v+0.006)),80);return()=>window.clearInterval(id);},[running]);
   const lab=useMemo(()=>LABS.find(x=>x.id===selected)??LABS[0],[selected]);
   const entries=LABS.filter(x=>x.group===group);
-  useEffect(()=>{setSelected(entries[0].id);},[group]);
   return <div className="space-y-6 p-4 sm:p-8 lg:p-10">
     <PageHeader index="25" title="Расширенная астрофизическая лаборатория" kicker="Пять направлений · 25 новых экспериментов">Дополнительные эксперименты к существующим лабораториям. Выбирайте явление, меняйте параметры и наблюдайте качественную интерактивную 3D-модель. Это наглядные модели, а не полноценные численные расчёты гидродинамики или общей теории относительности.</PageHeader>
     <div className="flex flex-wrap gap-2">{GROUPS.map(g=><button key={g} type="button" onClick={()=>{setGroup(g);setSelected(LABS.find(x=>x.group===g)!.id);}} className={`rounded-md border px-3 py-2 text-xs transition-colors ${group===g?"border-cyan-300/40 bg-cyan-300/10 text-cyan-100":"border-glass-border text-muted-foreground hover:bg-accent"}`}>{g}</button>)}</div>
