@@ -743,11 +743,6 @@ export function PhysicsScene3D({
         // radiation is a separate, outward-moving quadrupolar wave packet whose
         // source is the binary's barycentre (the merger centre), never each particle
         // or every point of the grid.
-        const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
-        // A continuously emitted quadrupolar wave train. Every crest is a
-        // constant-phase surface born at r=0 and carried outward at waveSpeed;
-        // there is no offset Gaussian packet that makes the first crest appear
-        // several scene units away from the merger centre.
         // Emit only after the binary has started orbiting. The source is the
         // binary barycentre; the wavefront then travels radially outward.
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
