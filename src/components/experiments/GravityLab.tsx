@@ -51,7 +51,7 @@ export function GravityLab() {
           <RunControls running={running} onToggle={() => setRunning((value) => !value)} onReset={resetAll} />
         </div>
         <VisualizationPanel title="Орбиты относительно центра масс" footer="Трёхмерная система двух тел вращается вокруг общего центра масс. Орбитальная форма зависит от эксцентриситета; размеры звёзд визуально увеличены и не заданы в одном масштабе с расстоянием.">
-          <PhysicsScene3DComponent variant="binary-orbit" eccentricity={params.eccentricity} progress={(time / period) % 1} />
+          <PhysicsScene3DComponent variant="binary-orbit" eccentricity={params.eccentricity} progress={(time / period) % 1} running={running} />
         </VisualizationPanel>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
