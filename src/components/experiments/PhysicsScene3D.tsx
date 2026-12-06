@@ -487,7 +487,7 @@ export function PhysicsScene3D({
       // High-detail neutron-star photospheres with procedural surface texture,
       // layered atmosphere, turbulent corona and luminous magnetic prominences.
       const neutronCanvas = document.createElement("canvas");
-      neutronCanvas.width = isLowMemory ? 1024 : 4096; neutronCanvas.height = isLowMemory ? 512 : 2048;
+      neutronCanvas.width = isLowMemory ? 1024 : 2048; neutronCanvas.height = isLowMemory ? 512 : 1024;
       const neutronCtx = neutronCanvas.getContext("2d");
       if (neutronCtx) {
         const image = neutronCtx.createImageData(neutronCanvas.width, neutronCanvas.height);
