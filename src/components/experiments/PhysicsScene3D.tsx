@@ -547,9 +547,11 @@ export function PhysicsScene3D({
       // perpendicular families of grid lines are displaced vertically by the
       // passing quadrupolar wave; this is the fabric moving, not a ring drawn
       // around the stars.
-      const gridDivisions = isLowMemory ? 18 : 28;
-      const gridSteps = isLowMemory ? 54 : 90;
-      const gridHalfSize = 9;
+      const gridDivisions = isLowMemory ? 44 : 80;
+      const gridSteps = isLowMemory ? 100 : 180;
+      // Overscan well beyond the camera's maximum orbit radius so the fabric
+      // continues past every screen edge instead of ending as a visible square.
+      const gridHalfSize = 48;
       const gridVertexCount = (gridDivisions + 1) * gridSteps * 4;
       const gridPositionsArray = new Float32Array(gridVertexCount * 3);
       const gridBaseX = new Float32Array(gridVertexCount);
@@ -607,18 +609,17 @@ export function PhysicsScene3D({
       const ejectaArm = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
         const sample = Math.random();
-        const component = sample < 0.12 ? 2 : sample < 0.78 ? 0 : 1;
+        const component = sample < 0.10 ? 2 : sample < 0.34 ? 0 : 1;
         const arm = Math.random() < 0.5 ? 0 : Math.PI;
-        // Most mass follows two broad, asymmetric equatorial tidal tails;
-        // a smaller fraction forms a diffuse shock fan and a narrow polar wind.
-        const angle = component === 0
-          ? arm + (Math.random() - 0.5) * (0.9 + Math.random() * 1.1)
-          : Math.random() * Math.PI * 2;
+        // Matter is launched across the full 3-D solid angle. The tidal component
+        // keeps broad spiral structure, while shock ejecta fills the volume rather
+        // than collapsing into a thin equatorial sheet or two pencil-like jets.
+        const angle = Math.random() * Math.PI * 2;
         const y = component === 2
-          ? (Math.random() < 0.5 ? -1 : 1) * (0.78 + Math.random() * 0.20)
+          ? (Math.random() < 0.5 ? -1 : 1) * (0.38 + Math.random() * 0.58)
           : component === 0
-            ? (Math.random() - 0.5) * (0.035 + Math.random() * 0.12)
-            : (Math.random() - 0.5) * (0.22 + Math.random() * 0.46);
+            ? (Math.random() - 0.5) * 1.25
+            : (Math.random() * 1.72 - 0.86);
         ejectaComponent[i] = component;
         ejectaArm[i] = arm;
         ejectaAngles[i] = angle;
@@ -643,7 +644,7 @@ export function PhysicsScene3D({
       const ejectaGeometry = new THREE.BufferGeometry();
       ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
       ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
-      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.085 : 0.105, transparent: true, opacity: 0, alphaTest: 0.004, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.10 : 0.135, transparent: true, opacity: 0, alphaTest: 0.002, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
@@ -763,7 +764,7 @@ export function PhysicsScene3D({
 
         const ejectaAge = Math.max(0, p - 0.69);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.68, 0.82);
-        const ejectaExpansion = 4.15;
+        const ejectaExpansion = 8.2;
         ejectaMaterial.opacity = ejectaStrength * 0.98;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
@@ -781,24 +782,31 @@ export function PhysicsScene3D({
             // rather than a uniformly expanding spherical particle shell.
             const armFan = 1 + 0.18 * Math.sin(angle0 * 7 + phase) + 0.12 * Math.cos(angle0 * 13 - phase);
             const r = age * clump * armFan * ejectaExpansion;
-            const vertical = ejectaVertical[i] * (0.7 + age * 0.13) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.10;
-            ejectaPositions[i * 3] = Math.cos(angle) * r * flutter;
-            ejectaPositions[i * 3 + 1] = vertical * r * 0.55;
-            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * flutter;
+            const vertical = ejectaVertical[i] * (0.82 + age * 0.16) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.14;
+            const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical * 0.62));
+            ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
+            ejectaPositions[i * 3 + 1] = vertical * r * 0.88;
+            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * planar * flutter;
           } else if (component === 1) {
             // Shock-heated dynamical ejecta: a broad, lopsided fan with turbulent fragments.
             const bias = 1 + 0.38 * Math.cos(angle0 - 0.62) + 0.16 * Math.sin(angle0 * 3 + phase);
-            const r = age * clump * Math.max(0.35, bias) * ejectaExpansion;
-            ejectaPositions[i * 3] = Math.cos(angle) * r * flutter;
-            ejectaPositions[i * 3 + 1] = (ejectaVertical[i] * r * (1 + asymmetry * 0.7) + Math.sin(phase + t * 1.6) * ejectaAge * 0.16) * flutter;
-            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * flutter;
+            const r = age * clump * Math.max(0.28, bias) * ejectaExpansion;
+            const vertical = THREE.MathUtils.clamp(ejectaVertical[i] * (1 + asymmetry * 0.35) + Math.sin(phase + t * 1.6) * ejectaAge * 0.12, -0.96, 0.96);
+            const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
+            ejectaPositions[i * 3] = Math.cos(angle) * r * planar * flutter;
+            ejectaPositions[i * 3 + 1] = vertical * r * flutter;
+            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * planar * flutter;
           } else {
             // Fast, narrow bipolar polar component; it stays visually distinct from the red equatorial debris.
             const sign = Math.sign(ejectaVertical[i]) || 1;
-            const spread = 0.045 + age * 0.075;
-            ejectaPositions[i * 3] = Math.cos(angle0 + phase * 0.08) * spread * (1 + 0.3 * Math.sin(t + phase));
-            ejectaPositions[i * 3 + 1] = sign * (0.55 + age * 1.15) * ejectaExpansion;
-            ejectaPositions[i * 3 + 2] = Math.sin(angle0 + phase * 0.08) * spread;
+            const spread = 0.16 + age * 0.62;
+            const polarAngle = angle0 + phase * 0.08;
+            const vertical = sign * Math.min(0.995, 0.46 + age * 0.20);
+            const radial = (0.62 + age * 1.45) * ejectaExpansion;
+            const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
+            ejectaPositions[i * 3] = Math.cos(polarAngle) * (spread + radial * planar) * (1 + 0.3 * Math.sin(t + phase));
+            ejectaPositions[i * 3 + 1] = sign * radial * vertical;
+            ejectaPositions[i * 3 + 2] = Math.sin(polarAngle) * (spread + radial * planar);
           }
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
