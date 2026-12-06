@@ -748,42 +748,44 @@ export function PhysicsScene3D({
         // constant-phase surface born at r=0 and carried outward at waveSpeed;
         // there is no offset Gaussian packet that makes the first crest appear
         // several scene units away from the merger centre.
-        const waveActivity = 0.42 + 0.58 * THREE.MathUtils.smoothstep(p, 0.22, 0.78);
-        const waveSpeed = 1.9;
-        const waveTime = Math.max(0, t - 0.12);
-        const wavePhaseTime = waveTime * waveSpeed;
+        // Emit only after the binary has started orbiting. The source is the
+        // binary barycentre; the wavefront then travels radially outward.
+        const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
+        const waveStart = 0.22;
+        const waveTime = Math.max(0, t - waveStart);
+        const waveSpeed = 2.45;
+        const frontRadius = waveTime * waveSpeed;
+        const waveActivity = THREE.MathUtils.smoothstep(waveTime, 0.02, 0.48)
+          * (0.82 + 0.18 * THREE.MathUtils.smoothstep(p, 0.22, 0.78));
         for (let v = 0; v < gridVertexCount; v++) {
           const x = gridBaseX[v], z = gridBaseZ[v];
           const dxA = x - starA.position.x, dzA = z - starA.position.z;
           const dxB = x - starB.position.x, dzB = z - starB.position.z;
-          const rA2 = dxA * dxA + dzA * dzA;
-          const rB2 = dxB * dxB + dzB * dzB;
-          // The two near-field gravity wells stay attached to the neutron stars.
-          const gravityWellA = -1.12 * Math.exp(-rA2 / 1.65);
-          const gravityWellB = -1.08 * Math.exp(-rB2 / 1.55);
+          const gravityWellA = -1.12 * Math.exp(-(dxA * dxA + dzA * dzA) / 1.65);
+          const gravityWellB = -1.08 * Math.exp(-(dxB * dxB + dzB * dzB) / 1.55);
           const radius = Math.sqrt(x * x + z * z);
           const theta = Math.atan2(z, x);
           const quadrupole = Math.cos(2 * (theta - angle));
-          // Retarded phase: the wavefront starts at the barycentre and moves
-          // radially outward. Multiple harmonics create a visible train of
-          // alternating crests/troughs, not a single expanding ring.
-          const phase = (radius - wavePhaseTime) * 3.15;
-          const sourceRamp = THREE.MathUtils.smoothstep(waveTime, 0.02, 0.62);
-          const nearField = THREE.MathUtils.smoothstep(radius, 0.0, 0.72);
-          const waveEnvelope = sourceRamp * nearField * Math.exp(-radius * 0.012);
+          // A smooth causal front prevents the entire grid from waving at once.
+          // Behind it, several phase harmonics make one continuous wave train.
+          const phase = (radius - frontRadius) * 3.35;
+          const frontGate = 1 - THREE.MathUtils.smoothstep(
+            radius, Math.max(0, frontRadius - 0.52), frontRadius + 0.52
+          );
+          const sourceCore = THREE.MathUtils.smoothstep(radius, 0, 0.34);
+          const propagation = waveActivity * frontGate * sourceCore;
           const carrier = Math.sin(phase)
-            + 0.34 * Math.sin(phase * 2.0 + 0.45)
-            + 0.13 * Math.sin(phase * 3.0 + 0.9);
-          // Plus/cross polarizations retain the binary's quadrupole signature.
+            + 0.30 * Math.sin(phase * 2.0 + 0.38)
+            + 0.10 * Math.sin(phase * 3.0 + 0.76);
           const crossPolarization = Math.sin(2 * (theta - angle));
           const polarization = quadrupole * carrier
-            + crossPolarization * Math.sin(phase + Math.PI * 0.5) * 0.30;
-          const radialDecay = 1 / Math.sqrt(1 + radius * 0.045);
-          const waveStrain = polarization * waveEnvelope * radialDecay * waveActivity * 0.92;
+            + crossPolarization * Math.sin(phase + Math.PI * 0.5) * 0.28;
+          const radialDecay = 1 / Math.sqrt(1 + radius * 0.035);
+          const waveStrain = polarization * propagation * radialDecay * 0.88;
           gridPositions.setY(v, gravityWellA + gravityWellB + waveStrain);
         }
         gridPositions.needsUpdate = true;
-        gridMaterial.opacity = 0.52 + waveActivity * 0.12;
+        gridMaterial.opacity = 0.48 + waveActivity * 0.16;
 
         // Normalize the expansion clock across the merger-to-kilonova interval.
         // The outer plume reaches roughly 10–19 scene units: large in-frame,
