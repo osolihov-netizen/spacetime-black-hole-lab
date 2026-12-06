@@ -33,6 +33,7 @@ export function ControlPanel({ className = "" }: { className?: string }) {
             {p.paused ? "Продолжить" : "Пауза"}
           </button>
           <button
+            type="button"
             onClick={() => simStore.reset()}
             aria-label="Сбросить параметры и время"
             className="inline-flex size-8 items-center justify-center rounded-md border border-glass-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
