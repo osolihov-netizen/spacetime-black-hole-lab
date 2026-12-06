@@ -70,8 +70,8 @@ const LABS: Lab[] = [
 
 function Scene({ lab, progress, parameters }: { lab: Lab; progress: number; parameters: Record<string, number> }) {
   const host = useRef<HTMLDivElement>(null);
-  const state = useRef({ progress, showLines });
-  state.current = { progress, showLines, parameters };
+  const state = useRef({ progress, parameters });
+  state.current = { progress, parameters };
 
   useEffect(() => {
     const root = host.current;
