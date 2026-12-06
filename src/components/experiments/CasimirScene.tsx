@@ -36,18 +36,22 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     const mount = mountRef.current;
     if (!mount) return;
 
+    const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
+    const isLowMemory = isMobile || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4)
+      || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4);
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ antialias: !isLowMemory, alpha: true, powerPreference: isLowMemory ? "low-power" : "high-performance" });
     } catch {
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(isLowMemory ? (isMobile ? 0.9 : 0.85) : 1.5, window.devicePixelRatio || 1));
     renderer.setClearColor(0x000000, 0);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
     const orbitRadius = 15;
+    let zoomScale = 1;
     let azimuth = 0.72;
     camera.position.set(9.5, 6.5, 11);
 
@@ -173,6 +177,8 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.userSelect = "none";
     renderer.domElement.setAttribute("aria-hidden", "true");
     mount.appendChild(renderer.domElement);
     resize();
@@ -180,12 +186,67 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     ro.observe(mount);
 
     let raf = 0;
+    let inViewport = true;
     let last = performance.now();
     let phase = 0;
     let lastResetKey = params.current.resetKey;
+    let dragging = false;
+    let lastPointerX = 0;
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let pinchStartDistance = 0;
+    let pinchStartZoom = 1;
+    const pointerDistance = () => {
+      const points = Array.from(activePointers.values());
+      return points.length < 2 ? 0 : Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    };
+    const pointerDown = (event: PointerEvent) => {
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      renderer.domElement.setPointerCapture(event.pointerId);
+      if (activePointers.size === 1) {
+        dragging = true;
+        lastPointerX = event.clientX;
+      } else if (activePointers.size === 2) {
+        dragging = false;
+        pinchStartDistance = Math.max(1, pointerDistance());
+        pinchStartZoom = zoomScale;
+      }
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (!activePointers.has(event.pointerId)) return;
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (activePointers.size >= 2 && pinchStartDistance > 0) {
+        zoomScale = THREE.MathUtils.clamp(pinchStartZoom * pointerDistance() / pinchStartDistance, 0.55, 2.2);
+      } else if (dragging) {
+        azimuth += (event.clientX - lastPointerX) * 0.008;
+        lastPointerX = event.clientX;
+      }
+    };
+    const pointerUp = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId);
+      if (activePointers.size === 1) {
+        const remaining = Array.from(activePointers.values())[0];
+        dragging = true;
+        lastPointerX = remaining.x;
+      } else {
+        dragging = false;
+        pinchStartDistance = 0;
+      }
+    };
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoomScale = THREE.MathUtils.clamp(zoomScale * (event.deltaY < 0 ? 1.08 : 0.92), 0.55, 2.2);
+    };
+    renderer.domElement.addEventListener("pointerdown", pointerDown);
+    renderer.domElement.addEventListener("pointermove", pointerMove);
+    renderer.domElement.addEventListener("pointerup", pointerUp);
+    renderer.domElement.addEventListener("pointercancel", pointerUp);
+    renderer.domElement.addEventListener("wheel", wheel, { passive: false });
 
+    const frameInterval = isLowMemory ? 1000 / 30 : 1000 / 45;
     const tick = (now: number) => {
+      if (!inViewport) { raf = 0; return; }
       raf = requestAnimationFrame(tick);
+      if (now - last < frameInterval) return;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       const p = params.current;
@@ -252,16 +313,35 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
 
       fieldLight.intensity = 12 + 8 * (0.5 + 0.5 * Math.sin(phase * 1.4));
       if (p.running) azimuth += dt * 0.05;
-      camera.position.set(Math.cos(azimuth) * orbitRadius, 6.5, Math.sin(azimuth) * orbitRadius);
+      camera.position.set(Math.cos(azimuth) * orbitRadius / zoomScale, 6.5 / zoomScale, Math.sin(azimuth) * orbitRadius / zoomScale);
       camera.lookAt(0, 0.5, 0);
 
       renderer.render(scene, camera);
     };
     raf = requestAnimationFrame(tick);
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      const nextVisible = entries.some((entry) => entry.isIntersecting);
+      if (!nextVisible && inViewport) {
+        inViewport = false;
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (nextVisible && !inViewport) {
+        inViewport = true;
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    }, { rootMargin: "120px 0px" });
+    visibilityObserver.observe(mount);
 
     return () => {
       cancelAnimationFrame(raf);
+      visibilityObserver.disconnect();
       ro.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", pointerDown);
+      renderer.domElement.removeEventListener("pointermove", pointerMove);
+      renderer.domElement.removeEventListener("pointerup", pointerUp);
+      renderer.domElement.removeEventListener("pointercancel", pointerUp);
+      renderer.domElement.removeEventListener("wheel", wheel);
       renderer.domElement.remove();
       renderer.dispose();
       plateGeo.dispose();
