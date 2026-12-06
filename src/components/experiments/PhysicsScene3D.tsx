@@ -745,6 +745,7 @@ export function PhysicsScene3D({
         // or every point of the grid.
         // Emit only after the binary has started orbiting. The source is the
         // binary barycentre; the wavefront then travels radially outward.
+        // Keep one shared position-buffer handle for the entire grid update.
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
         const waveStart = 0.22;
         const waveTime = Math.max(0, t - waveStart);
