@@ -1212,7 +1212,7 @@ export function PhysicsScene3D({
                 if (!line) { lineIndex++; continue; }
                 const attr = line.geometry.attributes.position as THREE.BufferAttribute;
                 for (let j = 0; j < attr.count; j++) {
-                  const base = gwBase[lineIndex * attr.count + j];
+                  const base = gwBase[lineIndex * attr.count + j]!;
                   const radius = Math.hypot(base.x, base.z);
                   const retarded = elapsed - radius / waveSpeed;
                   const causal = THREE.MathUtils.smoothstep(retarded, 0, 0.16);
