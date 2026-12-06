@@ -64,7 +64,7 @@ export function StellarSpaghettificationLab() {
         <div ref={sceneRef}>
         <VisualizationPanel title="Как звезду растягивают приливные силы" footer="Сцена — качественная 3D-визуализация, а не численный гидродинамический расчёт и не реконструкция конкретных данных AT2019qiz. Геометрия потоков и выброса иллюстрирует наблюдаемую последовательность; ньютоновская оценка приливного радиуса не учитывает релятивистскую динамику.">
           <PhysicsScene3D variant="spaghettification" intensity={stretch} progress={progress} running={running} />
-          <div className="mt-3 text-xs text-muted-foreground">Стадия приближения: <span className="font-mono text-foreground">{(progress * 100).toFixed(0)}%</span> · коэффициент растяжения на схеме: <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
+          <div className="mt-3 text-xs text-muted-foreground">Стадия приближения: <span className="font-mono text-foreground">{(progress * 100).toFixed(0)}%</span> · индекс приливной деформации (условный): <span className="font-mono text-foreground">{visibleStretch.toFixed(2)}×</span></div>
         </VisualizationPanel>
         </div>
       </div>
