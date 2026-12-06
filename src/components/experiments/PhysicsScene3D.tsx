@@ -542,15 +542,19 @@ export function PhysicsScene3D({
         return line;
       });
 
-      // Gravitational waves: the same clean expanding ripple treatment used
-      // in the earlier neutron-star scene. They are emitted by the binary and
-      // propagate radially in the orbital plane; they never orbit the remnant.
-      const waveRings = [0.08, 0.26, 0.44, 0.62].map((launch, i) => {
-        const mesh = ring(1, i < 2 ? 0.022 : 0.016, i % 2 ? 0x9d8cff : 0x68dfff, 0);
-        mesh.rotation.x = Math.PI / 2;
-        mesh.visible = false;
-        return { launch, mesh, material: mesh.material as THREE.MeshBasicMaterial };
+      // Gravitational waves are shown as a distortion travelling through
+      // spacetime itself, not as glowing circular line-rings. A fine 3D grid
+      // is displaced by a short outgoing wave packet centred on the binary.
+      const spacetimeGrid = new THREE.PlaneGeometry(18, 18, 112, 112);
+      spacetimeGrid.rotateX(-Math.PI / 2);
+      const gridBase = new Float32Array(spacetimeGrid.attributes.position.array as ArrayLike<number>);
+      const gridMaterial = new THREE.MeshBasicMaterial({
+        color: 0x76baff, wireframe: true, transparent: true, opacity: 0.2,
+        depthWrite: false, blending: THREE.AdditiveBlending,
       });
+      const gridWave = new THREE.Mesh(spacetimeGrid, gridMaterial);
+      gridWave.position.y = -0.78;
+      scene.add(gridWave);
 
       // Tidal bridge particles are pulled between the stars before contact.
       const bridgeCount = isLowMemory ? 160 : 520;
@@ -675,17 +679,23 @@ export function PhysicsScene3D({
         }
         (bridgeGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-        // Outgoing wavefronts remain centred on the binary barycentre.
-        // Each ripple expands monotonically; no rotation or post-merger orbit.
-        waveRings.forEach(({ launch, mesh, material }) => {
-          const age = p - launch;
-          if (age <= 0) { mesh.visible = false; return; }
-          const radius = 0.48 + age * 9.4;
-          mesh.visible = radius < 9.4;
-          mesh.position.set(0, 0, 0);
-          mesh.scale.set(radius, radius, 1);
-          material.opacity = mesh.visible ? 0.42 * Math.max(0, 1 - radius / 10.2) : 0;
-        });
+        // A finite wave packet moves outward through the spacetime grid.
+        // The grid is the medium being distorted; no solid rings or orbiting waves.
+        const waveAge = THREE.MathUtils.clamp((p - 0.04) / 0.96, 0, 1);
+        const waveRadius = 0.35 + waveAge * 12.5;
+        const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
+        for (let v = 0; v < gridPositions.count; v++) {
+          const x = gridBase[v * 3], z = gridBase[v * 3 + 1];
+          const radius = Math.sqrt(x * x + z * z);
+          const distance = radius - waveRadius;
+          const packet = Math.exp(-(distance * distance) / 0.62);
+          const carrier = Math.sin(distance * 5.2 - t * 0.8);
+          const angular = 0.72 + 0.28 * Math.cos(Math.atan2(z, x) * 2 - 0.7);
+          gridPositions.setZ(v, packet * carrier * 0.24 * angular);
+        }
+        gridPositions.needsUpdate = true;
+        spacetimeGrid.computeVertexNormals();
+        gridMaterial.opacity = p > 0.03 && waveRadius < 13.2 ? 0.22 : 0.035;
 
         const ejectaAge = Math.max(0, p - 0.73);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
@@ -695,15 +705,15 @@ export function PhysicsScene3D({
           const angle0 = ejectaAngles[i];
           const y0 = ejectaPolar[i] ? ejectaVertical[i] : ejectaVertical[i] * (1 + asymmetry * 3.8);
           const planar0 = Math.sqrt(Math.max(0, 1 - y0 * y0));
-          const directionalBias = ejectaPolar[i] ? 1 : 1 + asymmetry * Math.cos(angle0 - 0.7);
+          const directionalBias = ejectaPolar[i] ? 1 : Math.max(0.24, 1 + (0.34 + asymmetry * 0.55) * Math.cos(angle0 - 0.72) + 0.18 * Math.cos(angle0 * 2 - 1.1));
           ejectaDirections[i * 3] = Math.cos(angle0) * planar0 * directionalBias;
           ejectaDirections[i * 3 + 1] = y0;
           ejectaDirections[i * 3 + 2] = Math.sin(angle0) * planar0 * directionalBias;
           const age = ejectaAge * ejectaSpeeds[i] * 4.8;
           const phase = ejectaPhases[i];
           const flutter = 0.90 + 0.10 * Math.sin(t * 2.8 + phase);
-          const swirl = Math.sin(phase + t * 1.15) * ejectaAge * (ejectaPolar[i] ? 0.16 : 0.34);
-          const clump = 1 + 0.12 * Math.sin(ejectaAngles[i] * 7 + phase * 0.7);
+          const swirl = Math.sin(phase + t * 1.15) * ejectaAge * (ejectaPolar[i] ? 0.22 : 0.62);
+          const clump = 1 + 0.28 * Math.sin(ejectaAngles[i] * 3 + phase * 0.7) + 0.16 * Math.sin(ejectaAngles[i] * 9 - phase * 0.4);
           ejectaPositions[i * 3] = (ejectaDirections[i * 3] * age * clump - Math.sin(ejectaAngles[i]) * swirl) * flutter;
           ejectaPositions[i * 3 + 1] = (ejectaDirections[i * 3 + 1] * age * clump + Math.sin(phase * 1.7 + t) * ejectaAge * 0.11) * flutter;
           ejectaPositions[i * 3 + 2] = (ejectaDirections[i * 3 + 2] * age * clump + Math.cos(ejectaAngles[i]) * swirl) * flutter;
@@ -714,16 +724,16 @@ export function PhysicsScene3D({
         shockShell.visible = false;
         (shockShell.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
         (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0;
-        shockRing.scale.setScalar(0.45 + flare * 2.2);
-        (shockRing.material as THREE.MeshBasicMaterial).opacity = flare * 0.22;
-        flareCore.scale.setScalar(0.12 + flare * 2.35);
-        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.95;
+        shockRing.scale.setScalar(0.45 + flare * 1.15);
+        (shockRing.material as THREE.MeshBasicMaterial).opacity = flare * 0.055;
+        flareCore.scale.setScalar(0.12 + flare * 0.62);
+        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.42;
         remnant.scale.setScalar(0.001 + remnantPhase * 1.08);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
         accretionDisk.material.opacity = THREE.MathUtils.smoothstep(p, 0.75, 0.92) * 0.2;
         accretionDisk.scale.setScalar(0.55 + remnantPhase * 0.8);
-        mergerLight.intensity = 72 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
+        mergerLight.intensity = 38 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
       });
       camera.position.set(0, 5.4, 12.6);
     } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
