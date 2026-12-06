@@ -804,7 +804,6 @@ export function PhysicsScene3D({
         // The full detonation now occupies the final 28.5% of the simulation
         // timeline instead of being compressed into the brief 0.715–0.805 window.
         const detonationProgress = THREE.MathUtils.clamp((p - 0.715) / 0.285, 0, 1);
-        const launch = THREE.MathUtils.smoothstep(detonationProgress, 0.0, 0.10);
         const ejectaAge = detonationProgress;
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.70, 0.775);
         const expansionClock = Math.pow(detonationProgress, 1.22);
