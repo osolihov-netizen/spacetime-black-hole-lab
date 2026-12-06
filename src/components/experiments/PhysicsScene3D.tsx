@@ -107,8 +107,12 @@ export function PhysicsScene3D({
     root.dataset.webgl = "ready";
     setWebglUnavailable(false);
     const initialWidth = Math.max(1, root.clientWidth);
-    // High-detail desktop rendering with a conservative fallback on mobile/low-memory GPUs.
-    renderer.setPixelRatio(isLowMemory ? Math.min(0.9, window.devicePixelRatio || 1) : Math.min(1.5, window.devicePixelRatio || 1));
+    // Render at native device resolution on capable desktops (up to DPR 2 for 4K-class output),
+    // while keeping a strict GPU budget on mobile and low-memory devices.
+    const devicePixelRatio = window.devicePixelRatio || 1;
+    const highEndDesktop = !isLowMemory && (navigator.hardwareConcurrency ?? 8) >= 8
+      && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) >= 8;
+    renderer.setPixelRatio(isLowMemory ? Math.min(1, devicePixelRatio) : Math.min(highEndDesktop ? 2 : 1.5, devicePixelRatio));
     renderer.shadowMap.enabled = !isLowMemory;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = !isLowMemory;
@@ -128,7 +132,7 @@ export function PhysicsScene3D({
     const key = new THREE.DirectionalLight(0xe4f4ff, 2.1);
     key.position.set(5, 9, 7);
     key.castShadow = !isLowMemory;
-    key.shadow.mapSize.set(isLowMemory ? 256 : 1024, isLowMemory ? 256 : 1024);
+    key.shadow.mapSize.set(isLowMemory ? 256 : highEndDesktop ? 2048 : 1024, isLowMemory ? 256 : highEndDesktop ? 2048 : 1024);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 40;
     key.shadow.bias = -0.00008;
@@ -483,7 +487,7 @@ export function PhysicsScene3D({
       // High-detail neutron-star photospheres with procedural surface texture,
       // layered atmosphere, turbulent corona and luminous magnetic prominences.
       const neutronCanvas = document.createElement("canvas");
-      neutronCanvas.width = 1024; neutronCanvas.height = 512;
+      neutronCanvas.width = isLowMemory ? 1024 : 4096; neutronCanvas.height = isLowMemory ? 512 : 2048;
       const neutronCtx = neutronCanvas.getContext("2d");
       if (neutronCtx) {
         const image = neutronCtx.createImageData(neutronCanvas.width, neutronCanvas.height);
