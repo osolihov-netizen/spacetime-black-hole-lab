@@ -71,7 +71,8 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
     const group = new THREE.Group(); scene.add(group);
     const mats = {
       core: new THREE.MeshStandardMaterial({ color: lab.color, emissive: lab.color, emissiveIntensity: 0.8, roughness: 0.3, metalness: 0.15 }),
-      dim: new THREE.LineBasicMaterial({ color: lab.color, transparent: true, opacity: 0.28 }),\n      dimMesh: new THREE.MeshBasicMaterial({ color: lab.color, transparent: true, opacity: 0.28, wireframe: true }),
+      dim: new THREE.LineBasicMaterial({ color: lab.color, transparent: true, opacity: 0.28 }),
+      dimMesh: new THREE.MeshBasicMaterial({ color: lab.color, transparent: true, opacity: 0.28, wireframe: true }),
       particle: new THREE.PointsMaterial({ color: lab.color, size: low ? 0.07 : 0.095, transparent: true, opacity: 0.88, sizeAttenuation: true }),
       warm: new THREE.MeshStandardMaterial({ color: 0xffa45f, emissive: 0xff572e, emissiveIntensity: 0.6, roughness: 0.45 }),
     };
@@ -145,7 +146,8 @@ export function ExtendedLabsPage() {
   const [selected,setSelected]=useState(LABS[0].id);
   const [intensity,setIntensity]=useState(1);
   const [progress,setProgress]=useState(.35);
-  const [running,setRunning]=useState(true);\n  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>v>=1?0:Math.min(1,v+0.006)),80);return()=>window.clearInterval(id);},[running]);
+  const [running,setRunning]=useState(true);
+  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setProgress(v=>v>=1?0:Math.min(1,v+0.006)),80);return()=>window.clearInterval(id);},[running]);
   const lab=useMemo(()=>LABS.find(x=>x.id===selected)??LABS[0],[selected]);
   const entries=LABS.filter(x=>x.group===group);
   useEffect(()=>{setSelected(entries[0].id);},[group]);
