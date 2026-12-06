@@ -1074,6 +1074,7 @@ export function PhysicsScene3D({
         remnant.scale.setScalar(0.001);
         const shock = ring(1, 0.055, 0xffe0ad, 0);
         shock.position.y = 0.02;
+        if (isNeutron) shock.visible = false;
         const shockShell = new THREE.Mesh(
           new THREE.SphereGeometry(1, isLowMemory ? 40 : 112, isLowMemory ? 24 : 72),
           new THREE.ShaderMaterial({
@@ -1090,8 +1091,14 @@ export function PhysicsScene3D({
         const debrisSpeeds = new Float32Array(debrisCount);
         const debrisPhases = new Float32Array(debrisCount);
         for (let i = 0; i < debrisCount; i++) {
-          const y = isKilonova ? (Math.random() - 0.5) * 0.62 : Math.random() * 2 - 1;
-          const angle = Math.random() * Math.PI * 2;
+          const component = Math.random();
+          const y = isKilonova ? (Math.random() - 0.5) * 0.62
+            : isNeutron && component < 0.62 ? (Math.random() - 0.5) * 0.38
+            : isNeutron && component > 0.9 ? (Math.random() < 0.5 ? -1 : 1) * (0.84 + Math.random() * 0.14)
+            : Math.random() * 1.2 - 0.6;
+          const angle = isNeutron && component < 0.62
+            ? (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.72
+            : Math.random() * Math.PI * 2;
           const planar = Math.sqrt(1 - y * y);
           debrisDirections[i * 3] = Math.cos(angle) * planar;
           debrisDirections[i * 3 + 1] = y;
@@ -1108,6 +1115,7 @@ export function PhysicsScene3D({
         burstLight.position.set(0, 0.3, 0);
         const corona = ring(1.25, 0.035, isKilonova ? 0x9d8dff : 0xff713f, 0);
         corona.rotation.x = Math.PI / 2;
+        if (isNeutron) corona.visible = false;
         const plumeA = new THREE.Mesh(new THREE.ConeGeometry(isKilonova ? 0.19 : 0.32, 2.8, 32, 1, true), new THREE.MeshBasicMaterial({ color: isKilonova ? 0x76bfff : 0xffa35b, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
         const plumeB = plumeA.clone();
         plumeA.position.set(0, 1.65, 0);
@@ -1394,10 +1402,16 @@ export function PhysicsScene3D({
           for (let j = 0; j < attr.count; j++) {
             const x = attr.getX(j), z = attr.getZ(j), r = Math.sqrt(x * x + z * z);
             const theta = Math.atan2(z, x);
-            const quadrupole = Math.cos(2 * theta - angle * 2);
-            const phase = r * (1.35 + p * 0.5) - t * (2.2 + p * 4.2);
-            const envelope = Math.exp(-Math.max(0, r - 1.1) * 0.075) / (1 + r * 0.1);
-            attr.setY(j, waveAmp * quadrupole * Math.sin(phase) * envelope);
+            const waveSpeed = 2.8;
+            const retardedTime = t - r / waveSpeed;
+            const causalFront = THREE.MathUtils.smoothstep(retardedTime, 0, 0.14);
+            const sourceWindow = 1 - THREE.MathUtils.smoothstep(retardedTime, 8.5, 10.5);
+            const retardedOrbitalPhase = retardedTime * (0.45 + p * 2.2) * settings.current.intensity;
+            const quadrupole = Math.cos(2 * (theta - retardedOrbitalPhase));
+            const carrier = Math.sin(2 * retardedOrbitalPhase);
+            const envelope = Math.exp(-Math.max(0, r - 1.1) * 0.045) / Math.sqrt(1 + r * 0.12);
+            const strain = waveAmp * causalFront * sourceWindow * quadrupole * carrier * envelope;
+            attr.setY(j, strain);
           }
           attr.needsUpdate = true;
         });
