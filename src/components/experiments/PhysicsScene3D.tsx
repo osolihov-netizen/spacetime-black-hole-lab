@@ -473,7 +473,212 @@ export function PhysicsScene3D({
         hole.rotation.y = t * 0.018;
       });
       camera.position.set(0, 6.7, 12.4);
-    } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "kilonova" || variant === "star-collision" || variant === "precession") {
+    } else if (variant === "kilonova") {
+      // Binary neutron-star inspiral: orbiting compact stars, outgoing GW fronts,
+      // tidal matter and post-merger ejecta. This is a visual model, not an NR solver.
+      const starGeometry = new THREE.SphereGeometry(0.54, isLowMemory ? 48 : 96, isLowMemory ? 32 : 64);
+      const starMaterial = (bright: number, dark: number) => new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uBright: { value: new THREE.Color(bright) }, uDark: { value: new THREE.Color(dark) } },
+        vertexShader: `
+          varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+          void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }
+        `,
+        fragmentShader: `
+          uniform float uTime; uniform vec3 uBright; uniform vec3 uDark;
+          varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+          void main(){
+            float bands=sin(vUv.y*78.0+sin(vUv.x*31.0+uTime*.12)*2.2);
+            float grain=sin(vUv.x*260.0+sin(vUv.y*190.0)*2.0)*sin(vUv.y*230.0);
+            float hot=smoothstep(-.35,.85,bands*.52+grain*.12);
+            float limb=.42+.58*max(dot(normalize(vNormal),normalize(vView)),0.0);
+            vec3 c=mix(uDark,uBright,hot)*limb;
+            c += uBright*pow(max(dot(normalize(vNormal),normalize(vView)),0.0),7.0)*.32;
+            gl_FragColor=vec4(c,1.0);
+          }
+        `,
+      });
+      const starA = new THREE.Mesh(starGeometry, starMaterial(0xc9efff, 0x2763a7));
+      const starB = new THREE.Mesh(starGeometry.clone(), starMaterial(0xd8d5ff, 0x493c9a));
+      scene.add(starA, starB);
+      const starGlow = (color: number, scale: number) => {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false }));
+        sprite.scale.setScalar(scale);
+        return sprite;
+      };
+      const glowA = starGlow(0x7acfff, 3.8), glowB = starGlow(0x8d8cff, 3.5);
+      starA.add(glowA); starB.add(glowB);
+      const remnantGeometry = new THREE.SphereGeometry(0.78, isLowMemory ? 48 : 96, isLowMemory ? 32 : 64);
+      const remnant = new THREE.Mesh(remnantGeometry, starMaterial(0xffe4bd, 0x8a3d83));
+      remnant.scale.setScalar(0.001);
+      scene.add(remnant);
+      const remnantGlow = starGlow(0xffa6d5, 5.2);
+      remnant.add(remnantGlow);
+
+      // Faint orbital trails make the curved inspiral legible without drawing a static circle.
+      const trailCount = 150;
+      const trailGeometries = [new THREE.BufferGeometry(), new THREE.BufferGeometry()];
+      const trailLines = trailGeometries.map((geometry, i) => {
+        geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(trailCount * 3), 3));
+        const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: i === 0 ? 0x70cfff : 0xa99aff, transparent: true, opacity: 0.34, depthWrite: false }));
+        scene.add(line);
+        return line;
+      });
+
+      // Gravitational waves are outgoing, non-rotating wavefronts centred on the
+      // binary barycentre. Once emitted, each front keeps travelling outward,
+      // including after the stars have merged.
+      const waveFronts = [0.12, 0.30, 0.48, 0.65].map((launch, i) => {
+        const material = new THREE.MeshBasicMaterial({
+          color: i % 2 ? 0x9c8cff : 0x65d7ff, wireframe: true,
+          transparent: true, opacity: 0, depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, isLowMemory ? 24 : 40, isLowMemory ? 14 : 24), material);
+        mesh.visible = false;
+        scene.add(mesh);
+        return { launch, mesh, material };
+      });
+
+      // Tidal bridge particles are pulled between the stars before contact.
+      const bridgeCount = isLowMemory ? 100 : 360;
+      const bridgePositions = new Float32Array(bridgeCount * 3);
+      const bridgeSeeds = Array.from({ length: bridgeCount }, () => ({ u: Math.random(), side: (Math.random() - 0.5) * 0.22, phase: Math.random() * Math.PI * 2 }));
+      const bridgeGeometry = new THREE.BufferGeometry();
+      bridgeGeometry.setAttribute("position", new THREE.BufferAttribute(bridgePositions, 3));
+      const bridgeMaterial = new THREE.PointsMaterial({ color: 0xb6dcff, size: 0.035, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const bridge = new THREE.Points(bridgeGeometry, bridgeMaterial);
+      scene.add(bridge);
+
+      // Ejecta is concentrated around the orbital plane; a small polar component
+      // represents the faster, lower-mass outflow.
+      const ejectaCount = isLowMemory ? 420 : 1800;
+      const ejectaPositions = new Float32Array(ejectaCount * 3);
+      const ejectaDirections = new Float32Array(ejectaCount * 3);
+      const ejectaAngles = new Float32Array(ejectaCount);
+      const ejectaVertical = new Float32Array(ejectaCount);
+      const ejectaPolar = new Uint8Array(ejectaCount);
+      const ejectaSpeeds = new Float32Array(ejectaCount);
+      const ejectaPhases = new Float32Array(ejectaCount);
+      for (let i = 0; i < ejectaCount; i++) {
+        const polar = i >= Math.floor(ejectaCount * 0.86);
+        const angle = Math.random() * Math.PI * 2;
+        const y = polar ? (Math.random() < 0.5 ? -1 : 1) * (0.78 + Math.random() * 0.2) : (Math.random() - 0.5) * 0.12;
+        ejectaAngles[i] = angle;
+        ejectaVertical[i] = y;
+        ejectaPolar[i] = polar ? 1 : 0;
+        const planar = Math.sqrt(Math.max(0, 1 - y * y));
+        ejectaDirections[i * 3] = Math.cos(angle) * planar;
+        ejectaDirections[i * 3 + 1] = y;
+        ejectaDirections[i * 3 + 2] = Math.sin(angle) * planar;
+        ejectaSpeeds[i] = polar ? 3.6 + Math.random() * 3.2 : 1.0 + Math.random() * 2.8;
+        ejectaPhases[i] = Math.random() * Math.PI * 2;
+      }
+      const ejectaGeometry = new THREE.BufferGeometry();
+      ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xd5baff, size: isLowMemory ? 0.055 : 0.065, transparent: true, opacity: 0, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
+      scene.add(ejecta);
+      const mergerLight = point(0xb7caff, 0, 28);
+      mergerLight.position.set(0, 0, 0);
+      const accretionDisk = new THREE.Mesh(
+        new THREE.RingGeometry(0.95, 2.35, isLowMemory ? 64 : 128),
+        new THREE.MeshBasicMaterial({ color: 0x9d6bba, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      accretionDisk.rotation.x = -Math.PI / 2;
+      scene.add(accretionDisk);
+
+      animated.push((t) => {
+        const p = THREE.MathUtils.clamp(settings.current.progress, 0, 1);
+        const gain = THREE.MathUtils.clamp(settings.current.intensity, 0.5, 2.5);
+        const inspiral = THREE.MathUtils.smoothstep(p, 0.02, 0.72);
+        const merger = THREE.MathUtils.smoothstep(p, 0.68, 0.84);
+        const remnantPhase = THREE.MathUtils.smoothstep(p, 0.78, 0.98);
+        const separation = 4.15 - inspiral * 3.12;
+        const angularSpeed = (0.62 + inspiral * 3.5) * gain;
+        const angle = t * angularSpeed + p * 5.2;
+        const massSplit = 0.5;
+        const radiusA = separation * (1 - massSplit);
+        const radiusB = separation * massSplit;
+        const tidal = THREE.MathUtils.smoothstep(p, 0.36, 0.68);
+        const fade = 1 - merger;
+        starA.position.set(Math.cos(angle) * radiusA, 0.025 * Math.sin(t * 2.1), Math.sin(angle) * radiusA);
+        starB.position.set(-Math.cos(angle) * radiusB, -0.025 * Math.sin(t * 2.1), -Math.sin(angle) * radiusB);
+        starA.rotation.set(t * 0.18, -angle, t * 0.12);
+        starB.rotation.set(-t * 0.16, -angle + Math.PI, -t * 0.1);
+        starA.scale.setScalar((1 + tidal * 0.08) * Math.max(0.001, fade));
+        starB.scale.setScalar((1 + tidal * 0.08) * Math.max(0.001, fade));
+        (starA.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
+        (starB.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 0.9;
+        glowA.material.opacity = 0.38 * fade;
+        glowB.material.opacity = 0.38 * fade;
+
+        // Rebuild short, fading orbital trails from the recent curved trajectories.
+        for (let s = 0; s < 2; s++) {
+          const attr = trailGeometries[s].attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < trailCount; i++) {
+            const back = i / (trailCount - 1);
+            const pastAngle = angle - back * 1.55;
+            const pastP = Math.max(0, p - back * 0.18);
+            const pastSep = 4.15 - THREE.MathUtils.smoothstep(pastP, 0.02, 0.72) * 3.12;
+            const r = pastSep * 0.5;
+            attr.setXYZ(i, Math.cos(pastAngle + (s ? Math.PI : 0)) * r, 0, Math.sin(pastAngle + (s ? Math.PI : 0)) * r);
+          }
+          attr.needsUpdate = true;
+        }
+
+        const bridgeStrength = THREE.MathUtils.smoothstep(p, 0.32, 0.56) * (1 - merger);
+        bridgeMaterial.opacity = bridgeStrength * 0.78;
+        for (let i = 0; i < bridgeCount; i++) {
+          const seed = bridgeSeeds[i];
+          const along = seed.u;
+          const x = starA.position.x * (1 - along) + starB.position.x * along;
+          const z = starA.position.z * (1 - along) + starB.position.z * along;
+          bridgePositions[i * 3] = x;
+          bridgePositions[i * 3 + 1] = seed.side + Math.sin(t * 2.4 + seed.phase) * 0.045;
+          bridgePositions[i * 3 + 2] = z + Math.cos(t * 2.0 + seed.phase) * 0.045;
+        }
+        (bridgeGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+        // Expanding shells are tied to the source event, not to the stars' rotation.
+        waveFronts.forEach(({ launch, mesh, material }) => {
+          const age = p - launch;
+          if (age <= 0) { mesh.visible = false; return; }
+          const waveRadius = 0.85 + age * 9.6;
+          mesh.visible = waveRadius < 9.2;
+          mesh.position.set(0, 0, 0);
+          mesh.scale.setScalar(waveRadius);
+          material.opacity = mesh.visible ? 0.19 * (1 - waveRadius / 10.5) : 0;
+        });
+
+        const ejectaAge = Math.max(0, p - 0.73);
+        const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
+        ejectaMaterial.opacity = ejectaStrength * 0.92;
+        const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
+        for (let i = 0; i < ejectaCount; i++) {
+          const angle0 = ejectaAngles[i];
+          const y0 = ejectaPolar[i] ? ejectaVertical[i] : ejectaVertical[i] * (1 + asymmetry * 3.8);
+          const planar0 = Math.sqrt(Math.max(0, 1 - y0 * y0));
+          const directionalBias = ejectaPolar[i] ? 1 : 1 + asymmetry * Math.cos(angle0 - 0.7);
+          ejectaDirections[i * 3] = Math.cos(angle0) * planar0 * directionalBias;
+          ejectaDirections[i * 3 + 1] = y0;
+          ejectaDirections[i * 3 + 2] = Math.sin(angle0) * planar0 * directionalBias;
+          const age = ejectaAge * ejectaSpeeds[i] * 4.2;
+          const flutter = 0.94 + 0.06 * Math.sin(t * 2.2 + ejectaPhases[i]);
+          ejectaPositions[i * 3] = ejectaDirections[i * 3] * age * flutter;
+          ejectaPositions[i * 3 + 1] = ejectaDirections[i * 3 + 1] * age * flutter;
+          ejectaPositions[i * 3 + 2] = ejectaDirections[i * 3 + 2] * age * flutter;
+        }
+        (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+        remnant.scale.setScalar(0.001 + remnantPhase * 1.08);
+        remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
+        (remnant.material as THREE.ShaderMaterial).uniforms.uTime.value = t * 1.3;
+        remnant.visible = p > 0.73;
+        accretionDisk.material.opacity = THREE.MathUtils.smoothstep(p, 0.75, 0.92) * 0.2;
+        accretionDisk.scale.setScalar(0.55 + remnantPhase * 0.8);
+        mergerLight.intensity = 72 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
+      });
+      camera.position.set(0, 5.4, 12.6);
+    } else if (variant === "binary-orbit" || variant === "neutron-stars" || variant === "star-collision" || variant === "precession") {
       const isNeutron = variant === "neutron-stars";
       const isKilonova = variant === "kilonova";
       const isCollision = variant === "star-collision";
