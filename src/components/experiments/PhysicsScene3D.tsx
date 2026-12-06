@@ -650,7 +650,7 @@ export function PhysicsScene3D({
       const ejectaGeometry = new THREE.BufferGeometry();
       ejectaGeometry.setAttribute("position", new THREE.BufferAttribute(ejectaPositions, 3));
       ejectaGeometry.setAttribute("color", new THREE.BufferAttribute(ejectaColors, 3));
-      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.13 : 0.17, transparent: true, opacity: 0, alphaTest: 0.001, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ejectaMaterial = new THREE.PointsMaterial({ color: 0xffffff, map: glowTexture, size: isLowMemory ? 0.25 : 0.34, transparent: true, opacity: 0, alphaTest: 0.001, sizeAttenuation: true, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const ejecta = new THREE.Points(ejectaGeometry, ejectaMaterial);
       scene.add(ejecta);
       const mergerLight = point(0xb7caff, 0, 28);
@@ -662,11 +662,12 @@ export function PhysicsScene3D({
           transparent: true, side: THREE.BackSide, depthWrite: false,
           blending: THREE.AdditiveBlending, toneMapped: false,
           vertexShader: "varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-mv.xyz); vPos=position; gl_Position=projectionMatrix*mv; }",
-          fragmentShader: "uniform float uTime; uniform float uOpacity; varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),1.35); float turbulence=.55+.45*sin(vPos.y*31.0+uTime*5.5+sin(vPos.x*23.0-uTime*1.7)*2.5); float filaments=.5+.5*sin(vPos.z*47.0-uTime*4.0+sin(vPos.y*19.0)*2.0); vec3 c=mix(vec3(.12,.38,1.0),vec3(1.0,.76,.98),turbulence*.7+filaments*.3); gl_FragColor=vec4(c,rim*uOpacity*turbulence); }"
+          fragmentShader: "uniform float uTime; uniform float uOpacity; varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),0.72); float turbulence=.52+.48*sin(vPos.y*17.0+uTime*4.8+sin(vPos.x*13.0-uTime*1.6)*2.8); float filaments=.5+.5*sin(vPos.z*29.0-uTime*3.7+sin(vPos.y*21.0)*2.2); float breakup=smoothstep(.10,.48,turbulence*filaments); vec3 hot=mix(vec3(.72,.035,.006),vec3(1.0,.78,.30),clamp(turbulence*.72+filaments*.38,0.0,1.0)); gl_FragColor=vec4(hot,rim*uOpacity*breakup*(.72+.28*turbulence)); }"
         })
       );
-      // Avoid a continuous spherical shock wall: ejecta is rendered as discrete, turbulent matter parcels.
-      shockShell.visible = false;
+      // A broad, ragged shock front makes the detonation read as an actual blast;
+      // the separately rendered parcels remain the expanding neutron-rich matter.
+      shockShell.visible = true;
       const shockRing = ring(1, 0.055, 0xffc7a2, 0);
       shockRing.rotation.x = Math.PI / 2;
       shockRing.visible = false;
@@ -858,20 +859,22 @@ export function PhysicsScene3D({
           }
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-        const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.79) * (1 - THREE.MathUtils.smoothstep(p, 0.86, 0.98));
-        const shellRadius = 0.65 + THREE.MathUtils.smoothstep(p, 0.70, 0.91) * 5.8;
-        shockShell.visible = false;
+        const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.79) * (1 - THREE.MathUtils.smoothstep(p, 0.96, 1.0));
+        const shellRadius = 2.8 + launch * 25.0;
+        shockShell.visible = ejectaStrength > 0.01;
+        shockShell.position.set(0, 0.06, 0);
+        shockShell.scale.set(shellRadius, shellRadius * 0.82, shellRadius);
         (shockShell.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
-        (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0;
+        (shockShell.material as THREE.ShaderMaterial).uniforms.uOpacity.value = ejectaStrength * 1.35;
         shockRing.visible = false;
         (shockRing.material as THREE.MeshBasicMaterial).opacity = 0;
         // A brief compact shock flash is secondary; the visible kilonova is the
         // expanding radioactive ejecta, not a giant glowing ball at the origin.
-        flareCore.scale.setScalar(0.10 + flare * 0.62);
-        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.58;
+        flareCore.scale.setScalar(0.10 + flare * 3.4);
+        (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.92;
         kilonovaFlash.position.set(0, 0.06, 0);
-        kilonovaFlash.scale.setScalar(2.2 + flare * 6.8);
-        kilonovaFlash.material.opacity = flare * 0.34;
+        kilonovaFlash.scale.setScalar(3.5 + flare * 28.0);
+        kilonovaFlash.material.opacity = flare * 0.82;
         remnant.scale.setScalar(0.001 + remnantPhase * 0.56);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
@@ -879,7 +882,7 @@ export function PhysicsScene3D({
         // the main event or hide the expanding ejecta.
         accretionDisk.material.opacity = THREE.MathUtils.smoothstep(p, 0.78, 0.94) * 0.055;
         accretionDisk.scale.setScalar(0.48 + remnantPhase * 0.42);
-        mergerLight.intensity = 62 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.17), 2);
+        mergerLight.intensity = 150 * Math.pow(Math.max(0, 1 - Math.abs(p - 0.79) / 0.24), 2) + ejectaStrength * 38;
       });
       camera.fov = 54;
       camera.updateProjectionMatrix();
