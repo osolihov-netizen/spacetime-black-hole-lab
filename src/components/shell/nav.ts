@@ -20,5 +20,6 @@ export const NAV = [
   { to: "/gravitational-waves", label: "Гравитационные волны", icon: Waves },
   { to: "/magnetic-fields", label: "Магнитные поля", icon: Magnet },
   { to: "/spectroscopy", label: "Спектроскопия", icon: Activity },
-  { to: "/stellar-fusion", label: "Термоядерный синтез", icon: Sun },\n  { to: "/extended-labs", label: "Ещё 25 экспериментов", icon: Microscope },
+  { to: "/stellar-fusion", label: "Термоядерный синтез", icon: Sun },
+  { to: "/extended-labs", label: "Ещё 25 экспериментов", icon: Microscope },
 ] as const;
