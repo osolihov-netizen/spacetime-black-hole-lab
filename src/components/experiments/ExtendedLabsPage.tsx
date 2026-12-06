@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { PageHeader, Panel } from "@/components/lab/PageHeader";
 import { ExperimentGuide } from "@/components/lab/ExperimentGuide";
-import { SliderField, ValueCard } from "@/components/lab/ExperimentUI";
+import { SliderField } from "@/components/lab/ExperimentUI";
 
 type Group = "Гравитация" | "Плазма и излучение" | "Галактики" | "Жизненный цикл звёзд" | "Нейтронные звёзды";
 type LabParameter = { key: string; label: string; min: number; max: number; step: number; value: number; unit: string; hint: string };
@@ -68,7 +68,7 @@ const LABS: Lab[] = [
   { id:"interior", group:"Нейтронные звёзды", title:"Внутреннее строение нейтронной звезды", summary:"Разрез показывает кору и плотные внутренние области, свойства которых изучают по моделям ядерного вещества.", mechanism:"С ростом глубины плотность возрастает. Возможны сверхтекучесть нейтронов и сверхпроводимость протонов; точный состав ядра пока не установлен.", formula:"P = P(ρ)", color:0x9bbcff, mode:"layers" },
 ];
 
-function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: number; showLines: boolean; parameters: Record<string, number> }) {
+function Scene({ lab, progress, parameters }: { lab: Lab; progress: number; parameters: Record<string, number> }) {
   const host = useRef<HTMLDivElement>(null);
   const state = useRef({ progress, showLines });
   state.current = { progress, showLines, parameters };
@@ -270,7 +270,7 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
       const shell=pointCloud(low?2200:6800,new THREE.PointsMaterial({color:0x8bcfff,size:low?.024:.032,transparent:true,opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending}));
       const dirs:Array<THREE.Vector3>=[];
       for(let i=0;i<shell.pos.length/3;i++){const y=Math.random()*2-1,a=Math.random()*Math.PI*2,q=Math.sqrt(1-y*y);dirs.push(new THREE.Vector3(Math.cos(a)*q,y,Math.sin(a)*q));}
-      moving.push((t,p)=>{const expansion=.8+1.9*THREE.MathUtils.smoothstep(p,0,1)*pv("speed",1);for(let i=0;i<shell.pos.length/3;i++){const d=dirs[i],bipolar=1+.55*Math.pow(Math.abs(d.y),3),r=expansion*bipolar*(.94+.06*Math.sin(i*1.73));shell.pos[i*3]=d.x*r*.78;shell.pos[i*3+1]=d.y*r*1.28;shell.pos[i*3+2]=d.z*r*.78;}shell.geo.attributes.position.needsUpdate=true;});
+      moving.push((t,p)=>{const expansion=.8+1.9*THREE.MathUtils.smoothstep(p,0,1)*pv("speed",1);(shell.obj.material as THREE.PointsMaterial).opacity=THREE.MathUtils.clamp(.72/Math.sqrt(pv("density",1)),.2,1);for(let i=0;i<shell.pos.length/3;i++){const d=dirs[i],bipolar=1+.55*Math.pow(Math.abs(d.y),3),r=expansion*bipolar*(.94+.06*Math.sin(i*1.73));shell.pos[i*3]=d.x*r*.78;shell.pos[i*3+1]=d.y*r*1.28;shell.pos[i*3+2]=d.z*r*.78;}shell.geo.attributes.position.needsUpdate=true;});
     } else if (id === "crystal") {
       sphere(1.5,new THREE.MeshPhysicalMaterial({color:0x8fcaff,transparent:true,opacity:.16,roughness:.2,metalness:.1}));
       const pts:THREE.Vector3[]=[];for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)for(let z=-5;z<=5;z++)if(x*x+y*y+z*z<=25)pts.push(new THREE.Vector3(x*.23,y*.23,z*.23));
@@ -339,7 +339,7 @@ function Scene({ lab, progress, showLines, parameters }: { lab: Lab; progress: n
     const wheel=(e:WheelEvent)=>{e.preventDefault();zoomScale=THREE.MathUtils.clamp(zoomScale*(e.deltaY>0?1.08:.92),.55,2.4);camera.position.set(0,fitDistance*.32*zoomScale,fitDistance*zoomScale);camera.lookAt(target);};
     renderer.domElement.addEventListener("pointerdown",down);renderer.domElement.addEventListener("pointermove",move);renderer.domElement.addEventListener("pointerup",up);renderer.domElement.addEventListener("pointercancel",up);renderer.domElement.addEventListener("wheel",wheel,{passive:false});
     const resize=new ResizeObserver(()=>{const w=Math.max(1,root.clientWidth);camera.aspect=w/500;camera.updateProjectionMatrix();renderer.setSize(w,500);fitDistance=fitDistanceFor(w);camera.position.set(0,fitDistance*.32*zoomScale,fitDistance*zoomScale);camera.lookAt(target);});resize.observe(root);
-    const animate=(now:number)=>{frame=requestAnimationFrame(animate);if(now-lastRender<(low?1000/30:1000/50))return;lastRender=now;const p=state.current.progress,t=p*40;modelLines.forEach(object=>{object.visible=state.current.showLines;});moving.forEach(fn=>fn(t,p));group.rotation.y=yaw;group.rotation.x=pitch;renderer.render(scene,camera);};
+    const animate=(now:number)=>{frame=requestAnimationFrame(animate);if(now-lastRender<(low?1000/30:1000/50))return;lastRender=now;const p=state.current.progress,t=p*40;moving.forEach(fn=>fn(t,p));group.rotation.y=yaw;group.rotation.x=pitch;renderer.render(scene,camera);};
     frame=requestAnimationFrame(animate);
     return()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointermove",move);renderer.domElement.removeEventListener("pointerup",up);renderer.domElement.removeEventListener("pointercancel",up);renderer.domElement.removeEventListener("wheel",wheel);scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});renderer.dispose();photosphere.dispose();renderer.domElement.remove();};
   }, [lab.id]);
@@ -353,7 +353,6 @@ export function ExtendedLabsPage() {
   const [selected,setSelected]=useState(LABS[0].id);
   const [progress,setProgress]=useState(0);
   
-  const [showLines,setShowLines]=useState(true);
   const [parameters,setParameters]=useState<Record<string,number>>(()=>Object.fromEntries(LABS.flatMap(x=>(PARAMS[x.id]??[]).map(p=>[x.id+":"+p.key,p.value]))));
   useEffect(()=>{const id=window.setInterval(()=>setProgress(v=>(v+0.002)%1),80);return()=>window.clearInterval(id);},[]);
 
@@ -369,7 +368,7 @@ export function ExtendedLabsPage() {
       <div className="space-y-4">
         <Panel title={lab.title}>
           <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{lab.summary}</p>
-          <Scene key={lab.id} lab={lab} progress={progress} showLines={showLines} parameters={Object.fromEntries((PARAMS[lab.id]??[]).map(p=>[p.key,parameters[lab.id+":"+p.key]??p.value]))}/>
+          <Scene key={lab.id} lab={lab} progress={progress} parameters={Object.fromEntries((PARAMS[lab.id]??[]).map(p=>[p.key,parameters[lab.id+":"+p.key]??p.value]))}/>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">Изменяйте физические условия — модель пересчитывает движение.</span><button type="button" onClick={()=>setParameters(current=>({...current,...Object.fromEntries((PARAMS[lab.id]??[]).map(p=>[lab.id+":"+p.key,p.value]))}))} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сбросить параметры</button></div>
         </Panel>
         <Panel title="Физические параметры"><div className="grid gap-5 sm:grid-cols-2">{(PARAMS[lab.id]??[]).map(p=><SliderField key={p.key} id={lab.id+"-"+p.key} label={p.label} value={parameters[lab.id+":"+p.key]??p.value} min={p.min} max={p.max} step={p.step} displayValue={(parameters[lab.id+":"+p.key]??p.value).toFixed(p.step<1?1:0)+" "+p.unit} hint={p.hint} onChange={v=>setParameters(current=>({...current,[lab.id+":"+p.key]:v}))}/>)}</div><p className="mt-4 text-xs leading-relaxed text-muted-foreground">Параметры относятся только к выбранному явлению. Значения меняют соответствующие скорости, масштабы и динамику модели; это качественная физическая модель, не высокоточный численный решатель.</p></Panel>
