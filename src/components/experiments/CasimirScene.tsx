@@ -186,6 +186,7 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     ro.observe(mount);
 
     let raf = 0;
+    let inViewport = true;
     let last = performance.now();
     let phase = 0;
     let lastResetKey = params.current.resetKey;
@@ -212,7 +213,6 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     };
     const pointerMove = (event: PointerEvent) => {
       if (!activePointers.has(event.pointerId)) return;
-      const previous = activePointers.get(event.pointerId)!;
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (activePointers.size >= 2 && pinchStartDistance > 0) {
         zoomScale = THREE.MathUtils.clamp(pinchStartZoom * pointerDistance() / pinchStartDistance, 0.55, 2.2);
@@ -243,6 +243,7 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
     renderer.domElement.addEventListener("wheel", wheel, { passive: false });
 
     const tick = (now: number) => {
+      if (!inViewport) { raf = 0; return; }
       raf = requestAnimationFrame(tick);
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
@@ -316,9 +317,23 @@ export default function CasimirScene({ gap, running, resetKey }: CasimirScenePar
       renderer.render(scene, camera);
     };
     raf = requestAnimationFrame(tick);
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      const nextVisible = entries.some((entry) => entry.isIntersecting);
+      if (!nextVisible && inViewport) {
+        inViewport = false;
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (nextVisible && !inViewport) {
+        inViewport = true;
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    }, { rootMargin: "120px 0px" });
+    visibilityObserver.observe(mount);
 
     return () => {
       cancelAnimationFrame(raf);
+      visibilityObserver.disconnect();
       ro.disconnect();
       renderer.domElement.removeEventListener("pointerdown", pointerDown);
       renderer.domElement.removeEventListener("pointermove", pointerMove);
