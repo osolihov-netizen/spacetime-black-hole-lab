@@ -121,6 +121,8 @@ export function PhysicsScene3D({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.userSelect = "none";
     root.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
