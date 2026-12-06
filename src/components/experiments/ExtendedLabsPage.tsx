@@ -39,10 +39,10 @@ const LABS: Lab[] = [
   { id:"interior", group:"Нейтронные звёзды", title:"Внутреннее строение нейтронной звезды", summary:"Разрез показывает кору и плотные внутренние области, свойства которых изучают по моделям ядерного вещества.", mechanism:"С ростом глубины плотность возрастает. Возможны сверхтекучесть нейтронов и сверхпроводимость протонов; точный состав ядра пока не установлен.", formula:"P = P(ρ)", color:0x9bbcff, mode:"layers" },
 ];
 
-function Scene({ lab, progress, running, showLines }: { lab: Lab; progress: number; running: boolean; showLines: boolean }) {
+function Scene({ lab, progress, showLines }: { lab: Lab; progress: number; showLines: boolean }) {
   const host = useRef<HTMLDivElement>(null);
-  const state = useRef({ progress, running, showLines });
-  state.current = { progress, running, showLines };
+  const state = useRef({ progress, showLines });
+  state.current = { progress, showLines };
 
   useEffect(() => {
     const root = host.current;
@@ -71,9 +71,6 @@ function Scene({ lab, progress, running, showLines }: { lab: Lab; progress: numb
     const key = new THREE.DirectionalLight(0xe5f2ff, 2.4);
     key.position.set(5, 8, 6);
     scene.add(key);
-    const fill = new THREE.PointLight(lab.color, 34, 28, 2);
-    fill.position.set(-4, 2, -3);
-    scene.add(fill);
     scene.add(new THREE.AmbientLight(0x34445f, 0.45));
 
     const group = new THREE.Group(); scene.add(group);
@@ -309,7 +306,7 @@ function Scene({ lab, progress, running, showLines }: { lab: Lab; progress: numb
     const wheel=(e:WheelEvent)=>{e.preventDefault();zoomScale=THREE.MathUtils.clamp(zoomScale*(e.deltaY>0?1.08:.92),.55,2.4);camera.position.set(0,fitDistance*.32*zoomScale,fitDistance*zoomScale);camera.lookAt(target);};
     renderer.domElement.addEventListener("pointerdown",down);renderer.domElement.addEventListener("pointermove",move);renderer.domElement.addEventListener("pointerup",up);renderer.domElement.addEventListener("pointercancel",up);renderer.domElement.addEventListener("wheel",wheel,{passive:false});
     const resize=new ResizeObserver(()=>{const w=Math.max(1,root.clientWidth);camera.aspect=w/500;camera.updateProjectionMatrix();renderer.setSize(w,500);fitDistance=fitDistanceFor(w);camera.position.set(0,fitDistance*.32*zoomScale,fitDistance*zoomScale);camera.lookAt(target);});resize.observe(root);
-    const animate=(now:number)=>{frame=requestAnimationFrame(animate);if(now-lastRender<(low?1000/30:1000/50))return;lastRender=now;const p=state.current.progress,t=p*40;modelLines.forEach(object=>{object.visible=state.current.showLines;});if(state.current.running)moving.forEach(fn=>fn(t,p));group.rotation.y=yaw;group.rotation.x=pitch;renderer.render(scene,camera);};
+    const animate=(now:number)=>{frame=requestAnimationFrame(animate);if(now-lastRender<(low?1000/30:1000/50))return;lastRender=now;const p=state.current.progress,t=p*40;modelLines.forEach(object=>{object.visible=state.current.showLines;});moving.forEach(fn=>fn(t,p));group.rotation.y=yaw;group.rotation.x=pitch;renderer.render(scene,camera);};
     frame=requestAnimationFrame(animate);
     return()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointermove",move);renderer.domElement.removeEventListener("pointerup",up);renderer.domElement.removeEventListener("pointercancel",up);renderer.domElement.removeEventListener("wheel",wheel);scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});renderer.dispose();photosphere.dispose();renderer.domElement.remove();};
   }, [lab.id]);
@@ -338,7 +335,7 @@ export function ExtendedLabsPage() {
       <div className="space-y-4">
         <Panel title={lab.title}>
           <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{lab.summary}</p>
-          <Scene key={lab.id} lab={lab} progress={progress} running={running} showLines={showLines}/>
+          <Scene key={lab.id} lab={lab} progress={progress} showLines={showLines}/>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><button type="button" onClick={()=>{if(progress>=1)setProgress(0);setRunning(v=>!v);}} className="rounded-md border border-primary/30 px-3 py-2 text-xs text-primary hover:bg-primary/10">{running?"Пауза":"Продолжить"}</button><button type="button" onClick={()=>{setProgress(0);setRunning(false);setShowLines(true);}} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сначала</button><button type="button" onClick={()=>{setRunning(false);setProgress(v=>Math.min(1,v+0.05));}} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Шаг +5%</button><button type="button" onClick={()=>setShowLines(v=>!v)} className={`rounded-md border px-3 py-2 text-xs ${showLines?"border-cyan-300/40 text-cyan-100":"border-glass-border text-muted-foreground"}`}>{showLines?"Скрыть линии":"Показать линии"}</button></div><span className="font-mono text-xs text-muted-foreground">Время модели: {(progress*100).toFixed(0)}%</span></div>
         </Panel>
         <Panel title="Ход эксперимента"><div className="space-y-3"><SliderField id="extended-progress" label="Стадия процесса" value={progress} min={0} max={1} step={.01} displayValue={(progress*100).toFixed(0)+"%"} onChange={v=>{setProgress(v);setRunning(false);}}/><p className="text-xs leading-relaxed text-muted-foreground">Перемотка останавливает процесс на выбранном этапе. Кнопка «Шаг +5%» продвигает модель вручную.</p></div></Panel>
