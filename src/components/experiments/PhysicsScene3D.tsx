@@ -1039,7 +1039,33 @@ export function PhysicsScene3D({
       const b = sphere(isNeutron || isKilonova ? 0.48 : isCollision ? 0.82 : 0.68, isKilonova ? 0xc2d5ff : isNeutron ? 0x9aafff : 0xff814c, 0.2, 0.25, isKilonova ? 0x7d8fff : isCollision ? 0xff351c : 0x6b42ff);
       point(0x80caff, 24, 8);
       const waveRings = [ring(3.8, 0.018, PALETTE.cyan, 0.35), ring(4.5, 0.012, PALETTE.violet, 0.22)];
-      waveRings.forEach((r) => { r.rotation.x = Math.PI / 2; r.scale.setScalar(0.2); });
+      waveRings.forEach((r) => { r.rotation.x = Math.PI / 2; r.scale.setScalar(0.2); r.visible = !isNeutron; });
+      // Retarded quadrupolar strain emitted by the binary barycentre.
+      // The wavefront propagates radially outward; it is not attached to either star.
+      const gwLines: THREE.Line[] = [];
+      const gwBase: Array<{ x: number; z: number }> = [];
+      const gwDivisions = isLowMemory ? 28 : 44;
+      if (isNeutron) {
+        const samples = isLowMemory ? 44 : 72;
+        const extent = 9.5;
+        for (let axis = 0; axis < 2; axis++) {
+          for (let row = 0; row <= gwDivisions; row++) {
+            const fixed = -extent + 2 * extent * row / gwDivisions;
+            const points: THREE.Vector3[] = [];
+            const base: Array<{ x: number; z: number }> = [];
+            for (let j = 0; j <= samples; j++) {
+              const v = -extent + 2 * extent * j / samples;
+              const x = axis === 0 ? v : fixed;
+              const z = axis === 0 ? fixed : v;
+              points.push(new THREE.Vector3(x, -0.72, z));
+              base.push({ x, z });
+            }
+            scene.add(makeLine(points, axis === 0 ? 0x64cfff : 0xa28cff, 0.26));
+            gwLines.push(scene.children[scene.children.length - 1] as THREE.Line);
+            gwBase.push(...base);
+          }
+        }
+      }
 
       if (isCollision || isNeutron || isKilonova) {
         // Full staged merger: tidal deformation, first contact, shock breakout,
@@ -1117,15 +1143,27 @@ export function PhysicsScene3D({
           const shockMaterial = shockShell.material as THREE.ShaderMaterial;
           shockMaterial.uniforms.uOpacity.value = impact * (1 - remnantPhase * 0.45) * 0.62;
           shockMaterial.uniforms.uTime.value = t;
-          const ejecta = THREE.MathUtils.clamp((p - 0.66) * 3.8, 0, 1) * (1 - remnantPhase * 0.18);
+          const ejecta = THREE.MathUtils.smoothstep(p, 0.68, 0.84) * (1 - remnantPhase * 0.18);
           debrisMaterial.opacity = ejecta * 0.95;
+          const ejectaAge = THREE.MathUtils.clamp((p - 0.68) / 0.32, 0, 1);
           for (let i = 0; i < debrisCount; i++) {
-            const age = Math.max(0, p - 0.68);
-            const radius = age * debrisSpeeds[i] * 3.4;
-            const flutter = 0.82 + 0.18 * Math.sin(t * 2.4 + debrisPhases[i]);
-            debrisPositions[i * 3] = debrisDirections[i * 3] * radius * flutter;
-            debrisPositions[i * 3 + 1] = debrisDirections[i * 3 + 1] * radius * flutter * 0.78;
-            debrisPositions[i * 3 + 2] = debrisDirections[i * 3 + 2] * radius * flutter;
+            const born = debrisPhases[i] * 0.28;
+            const age = THREE.MathUtils.clamp((ejectaAge - born) / Math.max(0.001, 1 - born), 0, 1);
+            const angle0 = Math.atan2(debrisDirections[i * 3 + 2], debrisDirections[i * 3]);
+            const vertical0 = debrisDirections[i * 3 + 1];
+            const tidal = isNeutron && i % 5 < 3;
+            const polar = isNeutron && i % 11 === 0;
+            const arm = i % 2 === 0 ? 1 : -1;
+            const twist = tidal ? arm * age * 0.82 : age * 0.12;
+            const angle = angle0 + twist + Math.sin(debrisPhases[i] + t * 0.7) * age * 0.08;
+            const vertical = polar ? Math.sign(vertical0 || 1) * 0.94 : tidal ? vertical0 * 0.34 : vertical0;
+            const planar = Math.sqrt(Math.max(0, 1 - vertical * vertical));
+            const clump = 0.78 + 0.22 * Math.sin(angle0 * 7 + debrisPhases[i]);
+            const radius = age * debrisSpeeds[i] * (tidal ? 4.6 : polar ? 4.0 : 3.7) * clump;
+            const lateral = tidal ? Math.sin(age * 5 + debrisPhases[i]) * age * 0.28 : 0;
+            debrisPositions[i * 3] = Math.cos(angle) * radius * planar - Math.sin(angle) * lateral;
+            debrisPositions[i * 3 + 1] = vertical * radius * (polar ? 1 : 0.82);
+            debrisPositions[i * 3 + 2] = Math.sin(angle) * radius * planar + Math.cos(angle) * lateral;
           }
           (debrisGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
           burstLight.intensity = 85 * pulse + 28 * impact * (1 - remnantPhase * 0.6);
@@ -1146,7 +1184,8 @@ export function PhysicsScene3D({
         animated.push((t) => {
           const e = Math.min(0.82, Math.max(0, settings.current.eccentricity));
           const progress = THREE.MathUtils.clamp(settings.current.progress, 0, 1);
-          const angle = (t + progress * 10) * (isNeutron ? 0.8 : 0.38);
+          const chirp = isNeutron ? (0.55 + approach * 2.65) : 0.38;
+          const angle = isNeutron ? t * chirp + approach * 4.2 : (t + progress * 10) * 0.38;
           const sep = isNeutron ? Math.max(1.25, 3.4 - progress * 2.15) : 3.4;
           const x = Math.cos(angle) * sep;
           const z = Math.sin(angle) * sep * (1 - e * 0.45);
@@ -1154,11 +1193,38 @@ export function PhysicsScene3D({
           b.position.set(x * 0.5, -Math.sin(t * 2) * 0.08, z * 0.5);
           a.scale.setScalar(isNeutron ? 1 : 1 + Math.max(0, Math.sin(t * 1.4)) * 0.025);
           b.scale.setScalar(isNeutron ? 1 : 1 + Math.max(0, Math.cos(t * 1.3)) * 0.025);
-          waveRings.forEach((r, i) => {
-            const pulse = ((t * 0.22 + i * 0.45) % 1);
-            r.scale.setScalar(0.42 + pulse * 0.72);
-            (r.material as THREE.MeshBasicMaterial).opacity = 0.38 * (1 - pulse);
-          });
+          if (isNeutron) {
+            const elapsed = Math.max(0, t - 0.12);
+            const waveSpeed = 2.75;
+            const orbitalRate = 0.72 + approach * 2.6;
+            let lineIndex = 0;
+            for (let axis = 0; axis < 2; axis++) {
+              for (let row = 0; row <= gwDivisions; row++) {
+                const line = gwLines[lineIndex];
+                if (!line) { lineIndex++; continue; }
+                const attr = line.geometry.attributes.position as THREE.BufferAttribute;
+                for (let j = 0; j < attr.count; j++) {
+                  const base = gwBase[lineIndex * attr.count + j];
+                  const radius = Math.hypot(base.x, base.z);
+                  const retarded = elapsed - radius / waveSpeed;
+                  const causal = THREE.MathUtils.smoothstep(retarded, 0, 0.16);
+                  const theta = Math.atan2(base.z, base.x);
+                  const phase = 2 * (theta - (orbitalRate * retarded));
+                  const decay = 1 / Math.sqrt(1 + radius * 0.12);
+                  const strain = 0.13 * settings.current.intensity * causal * Math.sin(phase) * decay;
+                  attr.setY(j, -0.72 + strain);
+                }
+                attr.needsUpdate = true;
+                lineIndex++;
+              }
+            }
+          } else {
+            waveRings.forEach((r, i) => {
+              const pulse = ((t * 0.22 + i * 0.45) % 1);
+              r.scale.setScalar(0.42 + pulse * 0.72);
+              (r.material as THREE.MeshBasicMaterial).opacity = 0.38 * (1 - pulse);
+            });
+          }
         });
       }
       if (isPrecession) camera.position.set(0, 8.5, 13.4);
