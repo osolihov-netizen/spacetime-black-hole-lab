@@ -576,18 +576,36 @@ export function PhysicsScene3D({
       const ejectaPolar = new Uint8Array(ejectaCount);
       const ejectaSpeeds = new Float32Array(ejectaCount);
       const ejectaPhases = new Float32Array(ejectaCount);
+      const ejectaComponent = new Uint8Array(ejectaCount); // 0: tidal arms, 1: shock-heated fan, 2: polar outflow
+      const ejectaArm = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
-        const polar = Math.random() < 0.18;
-        const angle = Math.random() * Math.PI * 2;
-        const y = polar ? (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.4) : (Math.random() - 0.5) * (0.10 + Math.random() * 0.34);
+        const sample = Math.random();
+        const component = sample < 0.12 ? 2 : sample < 0.78 ? 0 : 1;
+        const arm = Math.random() < 0.5 ? 0 : Math.PI;
+        // Most mass follows two broad, asymmetric equatorial tidal tails;
+        // a smaller fraction forms a diffuse shock fan and a narrow polar wind.
+        const angle = component === 0
+          ? arm + (Math.random() - 0.5) * (0.52 + Math.random() * 0.72)
+          : Math.random() * Math.PI * 2;
+        const y = component === 2
+          ? (Math.random() < 0.5 ? -1 : 1) * (0.78 + Math.random() * 0.20)
+          : component === 0
+            ? (Math.random() - 0.5) * (0.035 + Math.random() * 0.12)
+            : (Math.random() - 0.5) * (0.22 + Math.random() * 0.46);
+        ejectaComponent[i] = component;
+        ejectaArm[i] = arm;
         ejectaAngles[i] = angle;
         ejectaVertical[i] = y;
-        ejectaPolar[i] = polar ? 1 : 0;
+        ejectaPolar[i] = component === 2 ? 1 : 0;
         const planar = Math.sqrt(Math.max(0, 1 - y * y));
         ejectaDirections[i * 3] = Math.cos(angle) * planar;
         ejectaDirections[i * 3 + 1] = y;
         ejectaDirections[i * 3 + 2] = Math.sin(angle) * planar;
-        ejectaSpeeds[i] = polar ? 3.2 + Math.random() * 4.4 : 1.3 + Math.random() * 3.8;
+        ejectaSpeeds[i] = component === 2
+          ? 5.0 + Math.random() * 3.2
+          : component === 0
+            ? 1.6 + Math.random() * 2.8
+            : 2.2 + Math.random() * 3.4;
         ejectaPhases[i] = Math.random() * Math.PI * 2;
       }
       const ejectaColors = new Float32Array(ejectaCount * 3);
@@ -622,6 +640,13 @@ export function PhysicsScene3D({
         new THREE.MeshBasicMaterial({ color: 0xffe9ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       scene.add(flareCore);
+      const kilonovaFlash = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTexture, color: 0xffe2b0, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      }));
+      kilonovaFlash.scale.set(3, 3, 1);
+      kilonovaFlash.renderOrder = 8;
+      scene.add(kilonovaFlash);
       const accretionDisk = new THREE.Mesh(
         new THREE.RingGeometry(0.95, 2.35, isLowMemory ? 64 : 128),
         new THREE.MeshBasicMaterial({ color: 0x9d6bba, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -682,41 +707,63 @@ export function PhysicsScene3D({
         // A finite wave packet moves outward through the spacetime grid.
         // The grid is the medium being distorted; no solid rings or orbiting waves.
         const waveAge = THREE.MathUtils.clamp((p - 0.04) / 0.96, 0, 1);
-        const waveRadius = 0.35 + waveAge * 12.5;
+        const waveRadius = 0.28 + waveAge * 12.8;
+        const wavePhase = angle * 2;
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
         for (let v = 0; v < gridPositions.count; v++) {
           const x = gridBase[v * 3], z = gridBase[v * 3 + 1];
           const radius = Math.sqrt(x * x + z * z);
           const distance = radius - waveRadius;
-          const packet = Math.exp(-(distance * distance) / 0.62);
-          const carrier = Math.sin(distance * 5.2 - t * 0.8);
-          const angular = 0.72 + 0.28 * Math.cos(Math.atan2(z, x) * 2 - 0.7);
-          gridPositions.setZ(v, packet * carrier * 0.24 * angular);
+          // A finite outgoing strain packet: several weak crests, quadrupolar
+          // stretching, then a flat grid again after the packet has passed.
+          const envelope = Math.exp(-(distance * distance) / 1.35);
+          const carrier = Math.sin(distance * 4.7) + 0.28 * Math.sin(distance * 9.4 + 0.7);
+          const theta = Math.atan2(z, x);
+          const quadrupole = Math.cos(2 * theta - wavePhase);
+          const strain = envelope * carrier * quadrupole * 0.31;
+          gridPositions.setZ(v, strain);
         }
         gridPositions.needsUpdate = true;
         spacetimeGrid.computeVertexNormals();
-        gridMaterial.opacity = p > 0.03 && waveRadius < 13.2 ? 0.22 : 0.035;
+        gridMaterial.opacity = p > 0.03 && waveRadius < 13.0 ? 0.15 : 0.025;
 
         const ejectaAge = Math.max(0, p - 0.73);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
-        ejectaMaterial.opacity = ejectaStrength * 0.92;
+        ejectaMaterial.opacity = ejectaStrength * 0.98;
         const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
-          const angle0 = ejectaAngles[i];
-          const y0 = ejectaPolar[i] ? ejectaVertical[i] : ejectaVertical[i] * (1 + asymmetry * 3.8);
-          const planar0 = Math.sqrt(Math.max(0, 1 - y0 * y0));
-          const directionalBias = ejectaPolar[i] ? 1 : Math.max(0.24, 1 + (0.34 + asymmetry * 0.55) * Math.cos(angle0 - 0.72) + 0.18 * Math.cos(angle0 * 2 - 1.1));
-          ejectaDirections[i * 3] = Math.cos(angle0) * planar0 * directionalBias;
-          ejectaDirections[i * 3 + 1] = y0;
-          ejectaDirections[i * 3 + 2] = Math.sin(angle0) * planar0 * directionalBias;
-          const age = ejectaAge * ejectaSpeeds[i] * 4.8;
+          const component = ejectaComponent[i];
           const phase = ejectaPhases[i];
-          const flutter = 0.90 + 0.10 * Math.sin(t * 2.8 + phase);
-          const swirl = Math.sin(phase + t * 1.15) * ejectaAge * (ejectaPolar[i] ? 0.22 : 0.62);
-          const clump = 1 + 0.28 * Math.sin(ejectaAngles[i] * 3 + phase * 0.7) + 0.16 * Math.sin(ejectaAngles[i] * 9 - phase * 0.4);
-          ejectaPositions[i * 3] = (ejectaDirections[i * 3] * age * clump - Math.sin(ejectaAngles[i]) * swirl) * flutter;
-          ejectaPositions[i * 3 + 1] = (ejectaDirections[i * 3 + 1] * age * clump + Math.sin(phase * 1.7 + t) * ejectaAge * 0.11) * flutter;
-          ejectaPositions[i * 3 + 2] = (ejectaDirections[i * 3 + 2] * age * clump + Math.cos(ejectaAngles[i]) * swirl) * flutter;
+          const angle0 = ejectaAngles[i];
+          const age = ejectaAge * ejectaSpeeds[i] * (component === 2 ? 5.8 : component === 0 ? 4.5 : 4.9);
+          const flutter = 0.84 + 0.16 * Math.sin(t * (2.1 + component * 0.7) + phase);
+          const clump = 1 + 0.22 * Math.sin(angle0 * 5.0 + phase * 0.7) + 0.12 * Math.sin(angle0 * 11.0 - phase * 0.4);
+          const twist = (component === 0 ? 0.72 : component === 1 ? 0.28 : 0.10) * Math.sqrt(Math.max(0, ejectaAge));
+          const angle = angle0 + twist * Math.sin(phase + t * 0.55);
+          if (component === 0) {
+            // Two long tidal arms: spiral, clumpy and concentrated near the orbital plane,
+            // rather than a uniformly expanding spherical particle shell.
+            const armFan = 1 + 0.18 * Math.sin(angle0 * 7 + phase) + 0.12 * Math.cos(angle0 * 13 - phase);
+            const r = age * clump * armFan;
+            const vertical = ejectaVertical[i] * (0.7 + age * 0.13) + Math.sin(phase * 1.8 + t * 1.2) * ejectaAge * 0.10;
+            ejectaPositions[i * 3] = Math.cos(angle) * r * flutter;
+            ejectaPositions[i * 3 + 1] = vertical * r * 0.55;
+            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * flutter;
+          } else if (component === 1) {
+            // Shock-heated dynamical ejecta: a broad, lopsided fan with turbulent fragments.
+            const bias = 1 + 0.38 * Math.cos(angle0 - 0.62) + 0.16 * Math.sin(angle0 * 3 + phase);
+            const r = age * clump * Math.max(0.35, bias);
+            ejectaPositions[i * 3] = Math.cos(angle) * r * flutter;
+            ejectaPositions[i * 3 + 1] = (ejectaVertical[i] * r * (1 + asymmetry * 0.7) + Math.sin(phase + t * 1.6) * ejectaAge * 0.16) * flutter;
+            ejectaPositions[i * 3 + 2] = Math.sin(angle) * r * flutter;
+          } else {
+            // Fast, narrow bipolar polar component; it stays visually distinct from the red equatorial debris.
+            const sign = Math.sign(ejectaVertical[i]) || 1;
+            const spread = 0.045 + age * 0.075;
+            ejectaPositions[i * 3] = Math.cos(angle0 + phase * 0.08) * spread * (1 + 0.3 * Math.sin(t + phase));
+            ejectaPositions[i * 3 + 1] = sign * (0.55 + age * 1.15);
+            ejectaPositions[i * 3 + 2] = Math.sin(angle0 + phase * 0.08) * spread;
+          }
         }
         (ejectaGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
         const flare = THREE.MathUtils.smoothstep(p, 0.70, 0.79) * (1 - THREE.MathUtils.smoothstep(p, 0.86, 0.98));
@@ -728,6 +775,9 @@ export function PhysicsScene3D({
         (shockRing.material as THREE.MeshBasicMaterial).opacity = flare * 0.055;
         flareCore.scale.setScalar(0.12 + flare * 0.62);
         (flareCore.material as THREE.MeshBasicMaterial).opacity = flare * 0.42;
+        kilonovaFlash.position.set(0, 0.06, 0);
+        kilonovaFlash.scale.setScalar(2.4 + flare * 10.5);
+        kilonovaFlash.material.opacity = flare * 0.88;
         remnant.scale.setScalar(0.001 + remnantPhase * 1.08);
         remnant.rotation.set(0.08 * Math.sin(t * 0.8), t * (0.8 + remnantPhase * 1.5), 0.04 * Math.cos(t * 0.6));
         remnant.visible = p > 0.73;
