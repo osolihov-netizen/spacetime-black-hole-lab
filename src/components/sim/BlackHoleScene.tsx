@@ -47,6 +47,8 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.userSelect = "none";
     renderer.domElement.setAttribute("aria-hidden", "true");
     el.appendChild(renderer.domElement);
 
@@ -125,6 +127,49 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     let raf = 0;
+    let zoomFactor = 1;
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let pinchStartDistance = 0;
+    let pinchStartZoom = 1;
+    const pointerDistance = () => {
+      const points = Array.from(activePointers.values());
+      if (points.length < 2) return 0;
+      return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    };
+    const requestInteractionFrame = () => {
+      dirty = true;
+      if (!raf && !document.hidden) raf = requestAnimationFrame(tick);
+    };
+    const pointerDown = (event: PointerEvent) => {
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      renderer.domElement.setPointerCapture(event.pointerId);
+      if (activePointers.size === 2) {
+        pinchStartDistance = Math.max(1, pointerDistance());
+        pinchStartZoom = zoomFactor;
+      }
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (!activePointers.has(event.pointerId)) return;
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (activePointers.size >= 2 && pinchStartDistance > 0) {
+        zoomFactor = THREE.MathUtils.clamp(pinchStartZoom * pointerDistance() / pinchStartDistance, 0.55, 2.4);
+        requestInteractionFrame();
+      }
+    };
+    const pointerUp = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId);
+      if (activePointers.size < 2) pinchStartDistance = 0;
+    };
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoomFactor = THREE.MathUtils.clamp(zoomFactor * (event.deltaY < 0 ? 1.08 : 0.92), 0.55, 2.4);
+      requestInteractionFrame();
+    };
+    renderer.domElement.addEventListener("pointerdown", pointerDown);
+    renderer.domElement.addEventListener("pointermove", pointerMove);
+    renderer.domElement.addEventListener("pointerup", pointerUp);
+    renderer.domElement.addEventListener("pointercancel", pointerUp);
+    renderer.domElement.addEventListener("wheel", wheel, { passive: false });
     let unsub = () => {};
 
     const onLost = (e: Event) => {
@@ -152,7 +197,7 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       if (p.quality === "high" && pr !== maxPR) { pr = maxPR; resize(); }
 
       const massNorm = (p.logMass - MASS_RANGE.min) / (MASS_RANGE.max - MASS_RANGE.min);
-      const dist = 25 - 11 * massNorm;
+      const dist = (25 - 11 * massNorm) / zoomFactor;
       const elev = 0.11 + 0.035 * Math.sin(realT * 0.11);
       const camPos = uniforms.uCamPos.value.set(
         Math.cos(azimuth) * Math.cos(elev) * dist,
@@ -222,6 +267,11 @@ export default function BlackHoleScene({ onReady, onError }: Props) {
       unsub();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       renderer.domElement.removeEventListener("webglcontextlost", onLost);
+      renderer.domElement.removeEventListener("pointerdown", pointerDown);
+      renderer.domElement.removeEventListener("pointermove", pointerMove);
+      renderer.domElement.removeEventListener("pointerup", pointerUp);
+      renderer.domElement.removeEventListener("pointercancel", pointerUp);
+      renderer.domElement.removeEventListener("wheel", wheel);
       quadGeo.dispose(); quadMat.dispose(); pGeo.dispose(); pMat.dispose();
       renderer.dispose();
       renderer.domElement.remove();
