@@ -1767,28 +1767,30 @@ export function PhysicsScene3D({
       coreLine.frustumCulled = false;
       scene.add(coreLine);
 
-      const debrisCount = isLowMemory ? 1100 : 5200;
+      // Dense micro-particle field. The count is deliberately capped for browser safety;
+      // sub-pixel points plus shader-driven gas provide the visual density of a continuum.
+      const debrisCount = isLowMemory ? 24000 : 90000;
       const debrisPositions = new Float32Array(debrisCount * 3);
       const debrisPhase = new Float32Array(debrisCount);
       const debrisSide = new Float32Array(debrisCount);
       const debrisGeo = new THREE.BufferGeometry();
       for (let i = 0; i < debrisCount; i++) { debrisPhase[i] = Math.random(); debrisSide[i] = (Math.random() - 0.5) * 2; }
       debrisGeo.setAttribute("position", new THREE.BufferAttribute(debrisPositions, 3));
-      const debrisMaterial = new THREE.PointsMaterial({ color: 0xffc58b, map: glowTexture, size: isLowMemory ? 0.052 : 0.038, transparent: true, opacity: 0, alphaTest: 0.01, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+      const debrisMaterial = new THREE.PointsMaterial({ color: 0xffc58b, map: glowTexture, size: isLowMemory ? 0.006 : 0.0048, transparent: true, opacity: 0, alphaTest: 0.01, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
       const debris = new THREE.Points(debrisGeo, debrisMaterial);
       debris.frustumCulled = false;
       scene.add(debris);
 
       // Diffuse, clumpy orange-red gas along the inclined plane, matching the
       // long turbulent structure in the last half of the reference video.
-      const cloudCount = isLowMemory ? 520 : 2200;
+      const cloudCount = isLowMemory ? 36000 : 140000;
       const cloudPositions = new Float32Array(cloudCount * 3);
       const cloudPhase = new Float32Array(cloudCount);
       const cloudSide = new Float32Array(cloudCount);
       const cloudGeo = new THREE.BufferGeometry();
       for (let i = 0; i < cloudCount; i++) { cloudPhase[i] = Math.random(); cloudSide[i] = (Math.random() - 0.5) * 2; }
       cloudGeo.setAttribute("position", new THREE.BufferAttribute(cloudPositions, 3));
-      const cloudMaterial = new THREE.PointsMaterial({ color: 0xff713d, map: glowTexture, size: isLowMemory ? 0.13 : 0.17, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+      const cloudMaterial = new THREE.PointsMaterial({ color: 0xff713d, map: glowTexture, size: isLowMemory ? 0.009 : 0.007, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
       const cloud = new THREE.Points(cloudGeo, cloudMaterial);
       cloud.frustumCulled = false;
       scene.add(cloud);
@@ -1807,19 +1809,15 @@ export function PhysicsScene3D({
         const wrap = THREE.MathUtils.smoothstep(p, 0.48, 0.9);
         const diskGrowth = THREE.MathUtils.smoothstep(p, 0.58, 0.96);
 
-        // Core remains rounded; only the side facing the hole is drawn out.
+        // Keep the stellar photosphere genuinely spherical: tidal debris is
+        // carried by the dense plasma field below, never by stretching a rubbery mesh.
         star.position.set(-5.55 + 3.75 * THREE.MathUtils.smoothstep(p, 0.02, 0.78), 0.16 + 0.22 * Math.sin(p * Math.PI * 1.25), 0);
         star.rotation.z = -0.025 - p * 0.08;
         const attr = starGeometry.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < attr.count; i++) {
           const x = starBase[i * 3]!, y = starBase[i * 3 + 1]!, z = starBase[i * 3 + 2]!;
-          const axial = x / starRadius;
-          const near = Math.pow(THREE.MathUtils.smoothstep(axial, -0.1, 0.98), 2.8);
-          const far = Math.pow(THREE.MathUtils.smoothstep(-axial, 0.25, 1), 2.4);
-          const ripple = stretch * 0.009 * Math.sin(axial * 23 + y * 17 + z * 13 + t * 1.8);
-          const pulled = x + stretch * (3.5 * near - 0.2 * far) + ripple;
-          const narrow = 1 - stretch * (0.48 * near + 0.08 * far);
-          attr.setXYZ(i, pulled, y * narrow, z * narrow);
+          const turbulence = stretch * 0.006 * Math.sin(x * 31 + y * 24 + z * 19 + t * 2.1);
+          attr.setXYZ(i, x + turbulence, y + turbulence * 0.35, z - turbulence * 0.25);
         }
         attr.needsUpdate = true;
         starGeometry.computeVertexNormals();
@@ -1865,7 +1863,7 @@ export function PhysicsScene3D({
         }
         cloudGeo.attributes.position.needsUpdate = true;
         cloudMaterial.opacity = diskGrowth * 0.32;
-        cloudMaterial.size = (isLowMemory ? 0.13 : 0.17) + diskGrowth * 0.09;
+        cloudMaterial.size = (isLowMemory ? 0.009 : 0.007) + diskGrowth * 0.0015;
       });
       camera.position.set(-0.55, 1.15, 13.6);
     }
