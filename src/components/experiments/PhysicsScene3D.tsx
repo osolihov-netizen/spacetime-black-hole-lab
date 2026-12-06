@@ -1720,33 +1720,68 @@ export function PhysicsScene3D({
     }
 
     else if (variant === "spaghettification") {
-      // Dedicated 3D TDE composition based on ESO's AT2019qiz animation.
-      // The black hole is rendered here as geometry, not as the homepage ray-marched backdrop.
-      const hole = blackHole(0.82);
+      // Dedicated AT2019qiz-inspired TDE scene. The horizon is deliberately
+      // simple and dark; the bright structure belongs to the lensed photon rim
+      // and the tilted, turbulent accretion flow, not to a glowing black sphere.
+      const periapsis = 1.65;
+      const hole = new THREE.Group();
+      const horizon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.84, isLowMemory ? 64 : 144, isLowMemory ? 40 : 88),
+        new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false })
+      );
+      hole.add(horizon);
+      const photonRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.94, 0.022, 10, isLowMemory ? 128 : 256),
+        new THREE.MeshBasicMaterial({ color: 0xffe1ad, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, toneMapped: false })
+      );
+      hole.add(photonRim);
+      const hotRim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.035, 0.055, 10, isLowMemory ? 128 : 256),
+        new THREE.MeshBasicMaterial({ color: 0xff7b37, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+      );
+      hole.add(hotRim);
+      const holeHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTexture, color: 0xffa05b, transparent: true, opacity: 0.38,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+      }));
+      holeHalo.scale.set(3.2, 3.2, 1);
+      hole.add(holeHalo);
       scene.add(hole);
-      const disk = accretionDisk(1.08, 3.25);
-      disk.rotation.x = Math.PI / 2.25;
+
+      // The disk is a tilted, narrow flow around the horizon, not a giant flat
+      // ring. Its turbulent shader carries the visual detail.
+      const disk = accretionDisk(1.08, 2.82);
+      disk.rotation.x = 1.13;
+      disk.rotation.z = 0.12;
       disk.visible = true;
 
-      const starGeometry = new THREE.SphereGeometry(0.62, isLowMemory ? 48 : 112, isLowMemory ? 32 : 72);
+      const starRadius = 0.62;
+      const starGeometry = new THREE.SphereGeometry(starRadius, isLowMemory ? 48 : 112, isLowMemory ? 32 : 72);
       const starBase = (starGeometry.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
       const starMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0xffd5a0, roughness: 0.48, metalness: 0.02,
-        emissive: 0xff7a32, emissiveIntensity: 0.82, map: plasmaTexture,
-        transparent: true
+        color: 0xffd8ad, roughness: 0.42, metalness: 0.015,
+        emissive: 0xff7130, emissiveIntensity: 0.9, map: plasmaTexture,
+        transparent: true, depthWrite: true
       });
       const star = new THREE.Mesh(starGeometry, starMaterial);
       scene.add(star);
       const starHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTexture, color: 0xffa45f, transparent: true, opacity: 0.62,
+        map: glowTexture, color: 0xffb36d, transparent: true, opacity: 0.64,
         blending: THREE.AdditiveBlending, depthWrite: false
       }));
-      starHalo.scale.set(2.2, 2.2, 1);
+      starHalo.scale.set(2.25, 2.25, 1);
       star.add(starHalo);
 
-      // Two continuous tidal streams: the bound stream curves back around the hole,
-      // while the returning stream intersects it and produces a visible shock region.
-      const streamSegments = isLowMemory ? 84 : 160;
+      // A conic orbit is used for the stellar path and the two debris families.
+      // e < 1 is the bound stream; e > 1 is the unbound stream. This is a
+      // qualitative orbital model, not a relativistic hydrodynamics solver.
+      const orbitPoint = (theta: number, eccentricityValue: number) => {
+        const denominator = Math.max(0.16, 1 + eccentricityValue * Math.cos(theta));
+        const radius = periapsis * (1 + eccentricityValue) / denominator;
+        return new THREE.Vector3(radius * Math.cos(theta), radius * Math.sin(theta), 0);
+      };
+
+      const streamSegments = isLowMemory ? 112 : 220;
       const streamBuffers = [0, 1].map(() => new Float32Array(streamSegments * 3));
       const streamGeometries = streamBuffers.map((positions) => {
         const geometry = new THREE.BufferGeometry();
@@ -1757,7 +1792,7 @@ export function PhysicsScene3D({
         const line = new THREE.Line(
           geometry,
           new THREE.LineBasicMaterial({
-            color: i === 0 ? 0xffbd78 : 0xff7547,
+            color: i === 0 ? 0xffd39a : 0xff7546,
             transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
             depthWrite: false
           })
@@ -1767,178 +1802,176 @@ export function PhysicsScene3D({
         return line;
       });
 
-      const debrisCount = isLowMemory ? 520 : 1800;
+      // Dense volumetric parcels follow the same two conic streams. A staggered
+      // phase gives continuous feeding without particles jumping across the hole.
+      const debrisCount = isLowMemory ? 1800 : 8200;
       const debrisPositions = new Float32Array(debrisCount * 3);
       const debrisPhase = new Float32Array(debrisCount);
       const debrisGeo = new THREE.BufferGeometry();
       for (let i = 0; i < debrisCount; i++) debrisPhase[i] = Math.random() * Math.PI * 2;
       debrisGeo.setAttribute("position", new THREE.BufferAttribute(debrisPositions, 3));
       const debrisMaterial = new THREE.PointsMaterial({
-        color: 0xffc58c, size: isLowMemory ? 0.035 : 0.027,
-        transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-        depthWrite: false, sizeAttenuation: true
+        color: 0xffc58c, map: glowTexture, size: isLowMemory ? 0.055 : 0.041,
+        transparent: true, opacity: 0, alphaTest: 0.015,
+        blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
       });
       const debris = new THREE.Points(debrisGeo, debrisMaterial);
       debris.frustumCulled = false;
       scene.add(debris);
 
-      // A wide, flattened debris curtain expands away from the encounter.
-      // It represents the observed outflow/dust envelope, not a relativistic jet.
-      const outflowCount = isLowMemory ? 650 : 2200;
+      // A broad, delayed outflow represents shock-heated material around the
+      // encounter. It expands from the stream-collision region, not the horizon.
+      const outflowCount = isLowMemory ? 900 : 3600;
       const outflowPositions = new Float32Array(outflowCount * 3);
       const outflowDirections = new Float32Array(outflowCount * 3);
       const outflowPhase = new Float32Array(outflowCount);
       const outflowGeo = new THREE.BufferGeometry();
       for (let i = 0; i < outflowCount; i++) {
         const azimuth = Math.random() * Math.PI * 2;
-        const elevation = (Math.random() - 0.5) * 0.9;
+        const elevation = (Math.random() - 0.5) * 1.45;
         outflowDirections[i * 3] = Math.cos(azimuth) * Math.cos(elevation);
-        outflowDirections[i * 3 + 1] = Math.sin(elevation) * 0.62;
+        outflowDirections[i * 3 + 1] = Math.sin(elevation);
         outflowDirections[i * 3 + 2] = Math.sin(azimuth) * Math.cos(elevation);
         outflowPhase[i] = Math.random();
       }
       outflowGeo.setAttribute("position", new THREE.BufferAttribute(outflowPositions, 3));
       const outflowMaterial = new THREE.PointsMaterial({
-        color: 0xff9b62, size: isLowMemory ? 0.045 : 0.034,
-        transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-        depthWrite: false, sizeAttenuation: true
+        color: 0xff9860, map: glowTexture, size: isLowMemory ? 0.06 : 0.046,
+        transparent: true, opacity: 0, alphaTest: 0.01,
+        blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
       });
       const outflow = new THREE.Points(outflowGeo, outflowMaterial);
       outflow.frustumCulled = false;
       scene.add(outflow);
 
-      // A luminous, irregular shock arc marks where returning streams collide.
-      const shockSegments = 100;
+      const shockSegments = 150;
       const shockPositions = new Float32Array(shockSegments * 3);
       const shockGeo = new THREE.BufferGeometry();
       shockGeo.setAttribute("position", new THREE.BufferAttribute(shockPositions, 3));
       const shock = new THREE.Line(
         shockGeo,
         new THREE.LineBasicMaterial({
-          color: 0xffe0a3, transparent: true, opacity: 0,
+          color: 0xffe2b4, transparent: true, opacity: 0,
           blending: THREE.AdditiveBlending, depthWrite: false
         })
       );
       shock.frustumCulled = false;
       scene.add(shock);
-      const shockGlow = point(0xff8b4b, 0, 13);
-      shockGlow.position.set(-1.1, 0.2, 0.25);
-      const outflowGlow = point(0xff6538, 0, 18);
-      outflowGlow.position.set(0.2, 0.1, 0);
+      const shockGlow = point(0xffa45c, 0, 16);
+      shockGlow.position.set(periapsis, 0, 0);
+      const outflowGlow = point(0xff673b, 0, 22);
+      outflowGlow.position.set(periapsis, 0, 0);
 
+      const radialAxis = new THREE.Vector3(1, 0, 0);
+      const inward = new THREE.Vector3();
       animated.push((t) => {
         const p = THREE.MathUtils.clamp(settings.current.progress, 0, 1);
-        const strength = THREE.MathUtils.smoothstep(p, 0.06, 0.78);
-        const encounter = THREE.MathUtils.smoothstep(p, 0.12, 0.58);
-        const streamOn = THREE.MathUtils.smoothstep(p, 0.28, 0.62);
-        const shockOn = THREE.MathUtils.smoothstep(p, 0.48, 0.78);
-        const outflowOn = THREE.MathUtils.smoothstep(p, 0.58, 0.9);
+        const strength = THREE.MathUtils.smoothstep(p, 0.05, 0.82);
+        const encounter = THREE.MathUtils.smoothstep(p, 0.08, 0.72);
+        const streamOn = THREE.MathUtils.smoothstep(p, 0.14, 0.48);
+        const shockOn = THREE.MathUtils.smoothstep(p, 0.46, 0.78);
+        const outflowOn = THREE.MathUtils.smoothstep(p, 0.58, 0.92);
 
-        // The star keeps a rounded core while its black-hole-facing side is drawn into the stream.
-        const centerX = -5.55 + encounter * 2.75;
+        // The star follows a curved, near-parabolic approach rather than sliding
+        // straight at the horizon. Its local +X axis always points toward the hole.
+        const thetaStar = 2.0 - encounter * 1.28;
+        const starCenter = orbitPoint(thetaStar, 1.0);
+        star.position.set(starCenter.x, starCenter.y, 0.14 * Math.sin(thetaStar * 0.75));
+        inward.set(-star.position.x, -star.position.y, -star.position.z).normalize();
+        star.quaternion.setFromUnitVectors(radialAxis, inward);
+
+        // Asymmetric tidal deformation: retain a rounded stellar core, draw the
+        // near hemisphere into a long tapered neck, and avoid global pancake squash.
         const attr = starGeometry.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < attr.count; i++) {
           const x = starBase[i * 3]!, y = starBase[i * 3 + 1]!, z = starBase[i * 3 + 2]!;
-          // Preserve a rounded stellar core; tidal pull mainly deforms the BH-facing hemisphere.
-          const facing = THREE.MathUtils.smoothstep(x / 0.62, -0.12, 0.96);
-          const radialTip = Math.pow(Math.max(0, x / 0.62), 1.65);
-          const pulled = x + strength * facing * radialTip * 1.55;
-          const transverse = 1 - strength * 0.12;
-          attr.setXYZ(i, pulled, y * transverse, z * transverse);
+          const axial = x / starRadius;
+          const nearSide = THREE.MathUtils.smoothstep(axial, -0.12, 0.96);
+          const farSide = THREE.MathUtils.smoothstep(-axial, 0.28, 1.0);
+          const neck = Math.pow(nearSide, 2.35);
+          const tail = Math.pow(farSide, 2.0);
+          const ripple = strength * 0.018 * Math.sin(axial * 19 + y * 13 + z * 11 + t * 1.7);
+          const pulledX = x + strength * (2.35 * neck - 0.34 * tail) + ripple;
+          const transverse = 1 - strength * (0.10 * neck + 0.025 * tail);
+          const surfaceWave = strength * 0.012 * Math.sin(axial * 14 + t * 1.3 + Math.atan2(z, y) * 4);
+          attr.setXYZ(i, pulledX, y * transverse + surfaceWave, z * transverse - surfaceWave * 0.45);
         }
         attr.needsUpdate = true;
         starGeometry.computeVertexNormals();
-        star.position.set(centerX, 0.12 + Math.sin(t * 0.8) * 0.018, 0.62);
-        star.rotation.set(0.025 * Math.sin(t * 0.35), t * 0.012, 0.035 * Math.sin(t * 0.28));
-        starMaterial.opacity = 1 - THREE.MathUtils.smoothstep(p, 0.7, 0.98) * 0.96;
-        starMaterial.emissiveIntensity = 0.7 + strength * 0.65;
+        starGeometry.computeBoundingSphere();
+        starMaterial.opacity = 1 - THREE.MathUtils.smoothstep(p, 0.72, 0.99) * 0.97;
+        starMaterial.emissiveIntensity = 0.82 + strength * 0.9;
+        starHalo.scale.setScalar(2.25 + strength * 1.0);
+        starHalo.material.opacity = 0.58 + strength * 0.18;
 
         (disk.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
-        hole.rotation.y = t * 0.025;
+        hole.rotation.y = t * 0.012;
 
-        // Stream A leaves the star and bends around the black hole on a curved orbit.
-        // Stream B is the returning, slightly offset branch that crosses it near pericentre.
+        // Bound and unbound streams follow different eccentricities and wrap
+        // around the encounter on distinct, non-intersecting orbital tracks.
         for (let branch = 0; branch < 2; branch++) {
           const positions = streamBuffers[branch]!;
+          const eccentricityValue = branch === 0 ? 0.92 : 1.06;
+          const thetaEnd = branch === 0 ? -2.05 : -1.82;
           for (let i = 0; i < streamSegments; i++) {
             const u = i / (streamSegments - 1);
-            let x: number, y: number, z: number;
-            if (u < 0.34) {
-              const q = u / 0.34;
-              x = centerX + 0.72 - (centerX + 0.72 - 2.0) * q;
-              y = 0.12 + Math.sin(q * 8 + t * 0.35) * 0.035;
-              z = 0.62 * (1 - q) + (branch === 0 ? 1 : -1) * (0.08 + q * 0.06);
-            } else {
-              const q = (u - 0.34) / 0.66;
-              const angle = (branch === 0 ? 0.08 : 0.95) + q * (branch === 0 ? 4.65 : -3.65);
-              const radius = 2.0 + q * (branch === 0 ? 0.5 : 0.34);
-              x = Math.cos(angle) * radius;
-              z = Math.sin(angle) * radius;
-              y = (branch === 0 ? 1 : -1) * (0.08 + 0.18 * Math.sin(q * Math.PI)) + Math.sin(q * 13 + t * 0.6) * 0.025;
-            }
-            positions[i * 3] = x;
-            positions[i * 3 + 1] = y;
-            positions[i * 3 + 2] = z;
+            const theta = thetaStar + (thetaEnd - thetaStar) * u;
+            const orbit = orbitPoint(theta, eccentricityValue);
+            positions[i * 3] = orbit.x;
+            positions[i * 3 + 1] = orbit.y;
+            positions[i * 3 + 2] = (branch === 0 ? 0.12 : -0.14) + Math.sin(u * 17 + t * 0.7) * 0.025;
           }
           streamGeometries[branch]!.attributes.position.needsUpdate = true;
-          (streamLines[branch]!.material as THREE.LineBasicMaterial).opacity = streamOn * (branch === 0 ? 0.92 : 0.62);
+          (streamLines[branch]!.material as THREE.LineBasicMaterial).opacity = streamOn * (branch === 0 ? 0.95 : 0.72);
         }
 
-        // Particles follow the curved streams instead of moving in a straight line
-        // or teleporting through the event horizon.
+        // Particles travel along the same curved trajectories, with a finite
+        // 3-D thickness. They do not cross the event horizon or teleport through it.
         for (let i = 0; i < debrisCount; i++) {
-          const q = (i / debrisCount + t * (0.018 + (i % 7) * 0.0007)) % 1;
-          const branch = debrisPhase[i]! > Math.PI ? 1 : 0;
-          let x: number, y: number, z: number;
-          if (q < 0.34) {
-            const u = q / 0.34;
-            x = centerX + 0.72 - (centerX + 0.72 - 2.0) * u;
-            y = 0.12 + Math.sin(u * 8 + t * 0.35 + debrisPhase[i]!) * 0.07;
-            z = 0.62 * (1 - u) + Math.cos(debrisPhase[i]!) * 0.11;
-          } else {
-            const u = (q - 0.34) / 0.66;
-            const angle = (branch === 0 ? 0.08 : 0.95) + u * (branch === 0 ? 4.65 : -3.65);
-            const radius = 2.0 + u * (branch === 0 ? 0.5 : 0.34);
-            const thickness = 0.035 + 0.09 * u;
-            x = Math.cos(angle) * radius + Math.sin(debrisPhase[i]!) * thickness;
-            z = Math.sin(angle) * radius + Math.cos(debrisPhase[i]!) * thickness;
-            y = (branch === 0 ? 1 : -1) * (0.08 + 0.18 * Math.sin(u * Math.PI)) + Math.sin(debrisPhase[i]! + t) * thickness;
-          }
-          debrisPositions[i * 3] = x;
-          debrisPositions[i * 3 + 1] = y;
-          debrisPositions[i * 3 + 2] = z;
+          const branch = i % 2;
+          const q = (debrisPhase[i]! / (Math.PI * 2) + t * 0.026) % 1;
+          const eccentricityValue = branch === 0 ? 0.92 : 1.06;
+          const thetaEnd = branch === 0 ? -2.05 : -1.82;
+          const theta = thetaStar + (thetaEnd - thetaStar) * q;
+          const orbit = orbitPoint(theta, eccentricityValue);
+          const width = 0.025 + 0.105 * q;
+          const phase = debrisPhase[i]!;
+          debrisPositions[i * 3] = orbit.x + Math.cos(phase) * width;
+          debrisPositions[i * 3 + 1] = orbit.y + Math.sin(phase) * width;
+          debrisPositions[i * 3 + 2] = (branch === 0 ? 0.12 : -0.14) + Math.sin(phase * 2 + t) * width;
         }
         debrisGeo.attributes.position.needsUpdate = true;
-        debrisMaterial.opacity = streamOn * 0.86;
+        debrisMaterial.opacity = streamOn * 0.92;
 
-        // Expanding outflow curtain: delayed onset, broad equatorial distribution,
-        // outward motion and gradual fading as the ejecta disperses.
+        // Shock-heated outflow expands from the stream-collision/pericentre zone.
         for (let i = 0; i < outflowCount; i++) {
-          const age = THREE.MathUtils.clamp((p - 0.56) * 2.45 - outflowPhase[i]! * 0.22, 0, 1);
-          const speed = 0.55 + outflowPhase[i]! * 0.9;
-          const radius = 0.55 + age * speed * 5.2;
-          const turbulence = 1 + 0.055 * Math.sin(t * 2.1 + outflowPhase[i]! * 31);
-          outflowPositions[i * 3] = outflowDirections[i * 3]! * radius * turbulence;
-          outflowPositions[i * 3 + 1] = outflowDirections[i * 3 + 1]! * radius + 0.08 * Math.sin(t + outflowPhase[i]! * 18);
+          const age = THREE.MathUtils.clamp((p - 0.57) * 2.5 - outflowPhase[i]! * 0.2, 0, 1);
+          const speed = 0.62 + outflowPhase[i]! * 0.88;
+          const radius = 0.18 + age * speed * 5.0;
+          const turbulence = 1 + 0.045 * Math.sin(t * 2.2 + outflowPhase[i]! * 29);
+          outflowPositions[i * 3] = periapsis + outflowDirections[i * 3]! * radius * turbulence;
+          outflowPositions[i * 3 + 1] = outflowDirections[i * 3 + 1]! * radius + 0.06 * Math.sin(t + outflowPhase[i]! * 17);
           outflowPositions[i * 3 + 2] = outflowDirections[i * 3 + 2]! * radius * turbulence;
         }
         outflowGeo.attributes.position.needsUpdate = true;
-        outflowMaterial.opacity = outflowOn * 0.54;
+        outflowMaterial.opacity = outflowOn * 0.58;
 
+        // A curved shock front forms where returning streams meet; it grows
+        // gradually and stays spatially separate from the event horizon.
         for (let i = 0; i < shockSegments; i++) {
           const u = i / (shockSegments - 1);
-          const angle = -0.85 + u * 1.7;
-          const radius = 1.85 + 0.22 * Math.sin(u * Math.PI) + 0.035 * Math.sin(u * 23 + t * 2);
-          shockPositions[i * 3] = Math.cos(angle) * radius - 0.28;
-          shockPositions[i * 3 + 1] = 0.12 + 0.18 * Math.sin(u * Math.PI) + 0.035 * Math.sin(u * 19 + t * 1.7);
+          const angle = -1.18 + u * 2.36;
+          const radius = 0.82 + 0.44 * Math.sin(u * Math.PI) + 0.025 * Math.sin(u * 29 + t * 1.8);
+          shockPositions[i * 3] = periapsis + Math.cos(angle) * radius;
+          shockPositions[i * 3 + 1] = 0.08 + 0.22 * Math.sin(u * Math.PI) + 0.025 * Math.sin(u * 21 + t * 1.5);
           shockPositions[i * 3 + 2] = Math.sin(angle) * radius;
         }
         shockGeo.attributes.position.needsUpdate = true;
-        (shock.material as THREE.LineBasicMaterial).opacity = shockOn * (0.42 + 0.25 * Math.sin(t * 3.2));
-        shockGlow.intensity = shockOn * 18;
-        outflowGlow.intensity = outflowOn * 13;
+        (shock.material as THREE.LineBasicMaterial).opacity = shockOn * (0.38 + 0.24 * Math.sin(t * 2.7));
+        shockGlow.intensity = shockOn * 20;
+        outflowGlow.intensity = outflowOn * 15;
       });
-      camera.position.set(-1.05, 5.4, 14.8);
+      camera.position.set(-0.7, 4.7, 13.8);
     }
 
     if (overviewRaymarch) { camera.fov = 2 * Math.atan(0.9) * 180 / Math.PI; camera.updateProjectionMatrix(); }
