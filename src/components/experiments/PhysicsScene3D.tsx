@@ -742,8 +742,8 @@ export function PhysicsScene3D({
         // source is the binary's barycentre (the merger centre), never each particle
         // or every point of the grid.
         const gridPositions = spacetimeGrid.attributes.position as THREE.BufferAttribute;
-        const orbitalWavePhase = 2 * angle;
         const waveActivity = 0.62 + 0.38 * THREE.MathUtils.smoothstep(p, 0.28, 0.78);
+        const wavefrontRadius = 1.2 + t * 1.75 + THREE.MathUtils.smoothstep(p, 0.18, 0.82) * 5.5;
         for (let v = 0; v < gridVertexCount; v++) {
           const x = gridBaseX[v], z = gridBaseZ[v];
           const dxA = x - starA.position.x, dzA = z - starA.position.z;
@@ -761,7 +761,6 @@ export function PhysicsScene3D({
           // on the binary's centre of mass. The Gaussian envelope prevents the
           // entire grid from rippling simultaneously or looking like waves emitted
           // independently by every ejecta clump.
-          const wavefrontRadius = 1.2 + t * 1.75 + THREE.MathUtils.smoothstep(p, 0.18, 0.82) * 5.5;
           const frontDistance = radius - wavefrontRadius;
           const waveEnvelope = Math.exp(-(frontDistance * frontDistance) / 5.2) * THREE.MathUtils.smoothstep(radius, 1.0, 2.2);
           const carrier = Math.sin(frontDistance * 3.2) + 0.24 * Math.sin(frontDistance * 6.4 + 0.7);
