@@ -354,7 +354,8 @@ const SIMPLE_EXPERIMENTS: Record<string, { title: string; instruction: string; o
   mri:{title:"Простой опыт: сцепленные магнитным полем кольца",instruction:"Меняйте напряжённость магнитного поля и темп аккреции. Сравните вращение диска и движение вещества к центру.",observation:"Магнитное напряжение связывает соседние области диска и помогает переносить угловой момент наружу, позволяя веществу двигаться внутрь."},
   shock:{title:"Простой опыт: ударная волна в газе",instruction:"Измените скорость фронта, затем плотность газа. Сравните радиус фронта и распределение вещества позади него.",observation:"Быстрый фронт проходит большее расстояние за то же время; плотность среды меняет степень сжатия за фронтом."}
 };
-\nconst GROUPS: Group[] = ["Гравитация","Плазма и излучение","Галактики","Жизненный цикл звёзд","Нейтронные звёзды"];
+
+const GROUPS: Group[] = ["Гравитация","Плазма и излучение","Галактики","Жизненный цикл звёзд","Нейтронные звёзды"];
 
 export function ExtendedLabsPage() {
   const [group,setGroup]=useState<Group>(GROUPS[0]);
@@ -380,7 +381,8 @@ export function ExtendedLabsPage() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">Изменяйте физические условия — модель пересчитывает движение.</span><button type="button" onClick={()=>setParameters(current=>({...current,...Object.fromEntries((PARAMS[lab.id]??[]).map(p=>[lab.id+":"+p.key,p.value]))}))} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сбросить параметры</button></div>
         </Panel>
         <Panel title="Физические параметры"><div className="grid gap-5 sm:grid-cols-2">{(PARAMS[lab.id]??[]).map(p=><SliderField key={p.key} id={lab.id+"-"+p.key} label={p.label} value={parameters[lab.id+":"+p.key]??p.value} min={p.min} max={p.max} step={p.step} displayValue={(parameters[lab.id+":"+p.key]??p.value).toFixed(p.step<1?1:0)+" "+p.unit} hint={p.hint} onChange={v=>setParameters(current=>({...current,[lab.id+":"+p.key]:v}))}/>)}</div><p className="mt-4 text-xs leading-relaxed text-muted-foreground">Параметры относятся только к выбранному явлению. Значения меняют соответствующие скорости, масштабы и динамику модели; это качественная физическая модель, не высокоточный численный решатель.</p></Panel>
-        {SIMPLE_EXPERIMENTS[lab.id] && <Panel title={SIMPLE_EXPERIMENTS[lab.id].title}><p className="text-sm leading-relaxed text-muted-foreground">{SIMPLE_EXPERIMENTS[lab.id].instruction}</p><p className="mt-2 text-sm leading-relaxed text-foreground">{SIMPLE_EXPERIMENTS[lab.id].observation}</p></Panel>}\n        <ExperimentGuide title="Физический механизм" reference="Сначала посмотрите на движение в сцене. Ниже — простое объяснение того, что именно происходит." observe={lab.summary} mechanism={lab.mechanism} limits="Визуальная 3D-модель предназначена для изучения качественной геометрии и динамики. Она не заменяет численное моделирование с реальными начальными условиями."/>
+        {SIMPLE_EXPERIMENTS[lab.id] && <Panel title={SIMPLE_EXPERIMENTS[lab.id].title}><p className="text-sm leading-relaxed text-muted-foreground">{SIMPLE_EXPERIMENTS[lab.id].instruction}</p><p className="mt-2 text-sm leading-relaxed text-foreground">{SIMPLE_EXPERIMENTS[lab.id].observation}</p></Panel>}
+        <ExperimentGuide title="Физический механизм" reference="Сначала посмотрите на движение в сцене. Ниже — простое объяснение того, что именно происходит." observe={lab.summary} mechanism={lab.mechanism} limits="Визуальная 3D-модель предназначена для изучения качественной геометрии и динамики. Она не заменяет численное моделирование с реальными начальными условиями."/>
         <Panel title="Формула и физический смысл"><div className="font-mono text-lg text-primary">{lab.formula}</div><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lab.mechanism}</p></Panel>
       </div>
     </div>
