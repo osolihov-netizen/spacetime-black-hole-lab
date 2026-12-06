@@ -1874,7 +1874,7 @@ export function PhysicsScene3D({
 
         // The star follows a curved, near-parabolic approach rather than sliding
         // straight at the horizon. Its local +X axis always points toward the hole.
-        const thetaStar = 2.55 - encounter * 1.82;
+        const thetaStar = 2.0 - encounter * 1.28;
         const starCenter = orbitPoint(thetaStar, 1.0);
         star.position.set(starCenter.x, starCenter.y, 0.14 * Math.sin(thetaStar * 0.75));
         inward.set(-star.position.x, -star.position.y, -star.position.z).normalize();
