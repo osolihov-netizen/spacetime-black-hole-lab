@@ -58,7 +58,7 @@ function SettingsMenu() {
         <div className="label-caps mb-3 text-primary">Качество рендера</div>
         <div role="radiogroup" className="grid grid-cols-3 gap-1 rounded-md border border-glass-border p-1">
           {QUALITIES.map((q) => (
-            <button key={q.id} role="radio" aria-checked={p.quality === q.id} onClick={() => simStore.set({ quality: q.id })}
+            <button type="button" key={q.id} role="radio" aria-checked={p.quality === q.id} onClick={() => simStore.set({ quality: q.id })}
               className="rounded px-2 py-1.5 text-xs transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-checked:bg-primary/15 aria-checked:text-primary">
               {q.label}
             </button>
