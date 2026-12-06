@@ -11,6 +11,7 @@ export const NAV = [
   { to: "/general-relativity", label: "Общая относительность", icon: Activity },
   { to: "/experiments", label: "Двойная щель", icon: FlaskConical },
   { to: "/pulsar", label: "Пульсар", icon: Radio },
+  { to: "/kilonova", label: "Килонова", icon: Sparkles },
   { to: "/black-hole-merger", label: "Слияние чёрных дыр", icon: GitMerge },
   { to: "/supernova", label: "Сверхновая", icon: Flame },
   { to: "/relativistic-jets", label: "Релятивистские джеты", icon: Sparkles },
