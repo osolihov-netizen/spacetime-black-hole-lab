@@ -78,11 +78,39 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
     scene.add(new THREE.AmbientLight(0x34445f, 0.45));
 
     const group = new THREE.Group(); scene.add(group);
+    // Procedural photosphere: multi-scale granulation and darker magnetic regions.
+    // Generated locally as a texture (no external assets or network dependency).
+    const texCanvas = document.createElement("canvas");
+    texCanvas.width = low ? 256 : 1024;
+    texCanvas.height = low ? 128 : 512;
+    const texCtx = texCanvas.getContext("2d");
+    if (texCtx) {
+      const image = texCtx.createImageData(texCanvas.width, texCanvas.height);
+      for (let y = 0; y < texCanvas.height; y++) {
+        for (let x = 0; x < texCanvas.width; x++) {
+          const u = x / texCanvas.width, v = y / texCanvas.height;
+          const granulation = Math.sin(u * 190 + Math.sin(v * 83) * 2.1) * Math.cos(v * 148 + Math.sin(u * 71) * 1.7);
+          const meso = Math.sin(u * 39 + v * 17) * Math.cos(v * 31 - u * 23);
+          const spot = Math.pow(Math.max(0, Math.sin(u * 17 + Math.cos(v * 11) * 2.4) * Math.cos(v * 13 + u * 9)), 18);
+          const n = THREE.MathUtils.clamp(0.53 + granulation * 0.13 + meso * 0.12 - spot * 0.34, 0.08, 1);
+          const k = (y * texCanvas.width + x) * 4;
+          image.data[k] = Math.round(155 + 100 * n);
+          image.data[k + 1] = Math.round(34 + 176 * n);
+          image.data[k + 2] = Math.round(8 + 86 * n);
+          image.data[k + 3] = 255;
+        }
+      }
+      texCtx.putImageData(image, 0, 0);
+    }
+    const photosphere = new THREE.CanvasTexture(texCanvas);
+    photosphere.colorSpace = THREE.SRGBColorSpace;
+    photosphere.wrapS = THREE.RepeatWrapping;
+    photosphere.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const coreMat = new THREE.MeshPhysicalMaterial({ color: lab.color, emissive: lab.color, emissiveIntensity: 0.16, roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.28 });
-    const hotMat = new THREE.MeshPhysicalMaterial({ color: 0xffc18c, emissive: 0xff6b32, emissiveIntensity: 0.75, roughness: 0.3, clearcoat: 0.4 });
+    const hotMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: photosphere, emissive: 0xffa34d, emissiveMap: photosphere, emissiveIntensity: 0.42, roughness: 0.48, metalness: 0, clearcoat: 0.08 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x05070c, roughness: 0.22, metalness: 0.2 });
     const lineMat = new THREE.LineBasicMaterial({ color: lab.color, transparent: true, opacity: 0.42 });
-    const pointMat = new THREE.PointsMaterial({ color: lab.color, size: low ? 0.045 : 0.06, transparent: true, opacity: 0.9, sizeAttenuation: true, depthWrite: false });
+    const pointMat = new THREE.PointsMaterial({ color: lab.color, size: low ? 0.028 : 0.038, transparent: true, opacity: 0.78, sizeAttenuation: true, depthWrite: false });
     const sphere = (r: number, mat: THREE.Material = coreMat, seg = low ? 32 : 64) => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(16, Math.floor(seg * 0.66))), mat);
       group.add(m); return m;
@@ -103,7 +131,7 @@ function Scene({ lab, intensity, progress, running }: { lab: Lab; intensity: num
     const path = (fn: (u: number) => THREE.Vector3, n = 240) => line(Array.from({ length: n }, (_, i) => fn(i / (n - 1))));
     const moving: Array<(t: number, p: number) => void> = [];
     const count = low ? 1100 : 3400;
-    const stars = pointCloud(low ? 500 : 1300, new THREE.PointsMaterial({ color: 0x9eb8d6, size: 0.025, transparent: true, opacity: 0.72, depthWrite: false }));
+    const stars = pointCloud(low ? 500 : 1300, new THREE.PointsMaterial({ color: 0x9eb8d6, size: 0.018, transparent: true, opacity: 0.62, depthWrite: false }));
     for (let i = 0; i < stars.pos.length / 3; i++) {
       const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = 24 + Math.random() * 48, q = Math.sqrt(1 - u * u);
       stars.pos[i * 3] = Math.cos(a) * q * r; stars.pos[i * 3 + 1] = u * r; stars.pos[i * 3 + 2] = Math.sin(a) * q * r;
