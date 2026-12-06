@@ -74,7 +74,7 @@ export function MainSequenceStarCollisionLab() {
         </div>
         <div ref={sceneRef}>
         <VisualizationPanel title="Гравитационное сближение" footer="Движение рассчитано как радиальное падение двух тел из состояния покоя в ньютоновской модели; ход анимации условно ускорен и не является физическим временем. Радиусы звёзд оценены законом R/R☉ ≈ (M/M☉)^0,8. Реальный исход зависит от углового момента, вращения, магнитных полей, потери массы и гидродинамики; общий остаток здесь схематический.">
-          <PhysicsScene3D variant="star-collision" progress={progress} intensity={1.2} />
+          <PhysicsScene3D variant="star-collision" progress={progress} intensity={1.2} running={running} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-primary">{stage}</span><span className="font-mono text-muted-foreground">{(progress * 100).toFixed(1)}% · {(speed / 1000).toFixed(1)} км/с</span></div>
         </VisualizationPanel>
         </div>

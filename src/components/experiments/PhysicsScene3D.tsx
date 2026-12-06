@@ -65,10 +65,12 @@ export function PhysicsScene3D({
   beta = 0.7,
   observePath = false,
   orbitalMassRatio = 0.5,
-  running = false,
+  running = true,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
   useEffect(() => {
     const root = host.current;
     if (!root) return;
@@ -93,17 +95,20 @@ export function PhysicsScene3D({
     const overviewRaymarch = ["black-hole", "relativistic-jets", "gravitational-lensing", "spaghettification", "spacetime"].includes(variant);
     const rayHoleRadius = variant === "black-hole" ? 1.18 : variant === "relativistic-jets" ? 0.9 : variant === "gravitational-lensing" ? 0.76 : variant === "spacetime" ? 0.78 : variant === "spaghettification" ? 0.82 : 1.35;
     const isMobile = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
-    const isLowMemory = isMobile || (variant !== "kilonova" && (((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4)));
+    const isLowMemory = isMobile || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory !== undefined && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !isLowMemory, alpha: true, powerPreference: isLowMemory ? "low-power" : "high-performance" });
     } catch {
       root.dataset.webgl = "unavailable";
+      setWebglUnavailable(true);
       return;
     }
+    root.dataset.webgl = "ready";
+    setWebglUnavailable(false);
     const initialWidth = Math.max(1, root.clientWidth);
     // High-detail desktop rendering with a conservative fallback on mobile/low-memory GPUs.
-    renderer.setPixelRatio(isLowMemory ? Math.min(0.9, window.devicePixelRatio || 1) : Math.min(2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(isLowMemory ? Math.min(0.9, window.devicePixelRatio || 1) : Math.min(1.5, window.devicePixelRatio || 1));
     renderer.shadowMap.enabled = !isLowMemory;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = !isLowMemory;
@@ -196,8 +201,8 @@ export function PhysicsScene3D({
 
     // One reusable plasma map gives luminous bodies a textured photosphere.
     const plasmaCanvas = document.createElement("canvas");
-    plasmaCanvas.width = isLowMemory ? 512 : 2048;
-    plasmaCanvas.height = isLowMemory ? 256 : 1024;
+    plasmaCanvas.width = isLowMemory ? 512 : 1024;
+    plasmaCanvas.height = isLowMemory ? 256 : 512;
     const plasmaContext = plasmaCanvas.getContext("2d");
     if (plasmaContext) {
       // Multi-scale procedural photosphere: mottled convection cells and fine granular detail.
@@ -1747,9 +1752,11 @@ export function PhysicsScene3D({
       if (!inViewport) { frame = 0; return; }
       frame = requestAnimationFrame(animate);
       const now = performance.now();
-      if (isLowMemory && now - lastFrameTime < 1000 / 30) return;
-      elapsedTime += Math.min((now - lastFrameTime) / 1000, 0.05);
+      const frameInterval = settings.current.running ? (isLowMemory ? 1000 / 30 : 1000 / 45) : 1000 / 12;
+      if (now - lastFrameTime < frameInterval) return;
+      const deltaTime = Math.min((now - lastFrameTime) / 1000, 0.05);
       lastFrameTime = now;
+      if (settings.current.running) elapsedTime += deltaTime;
       const t = elapsedTime;
       stars.rotation.y = t * 0.002;
       (stars.material as THREE.PointsMaterial).opacity = 0.82 + Math.sin(t * 0.55) * 0.08;
@@ -1817,11 +1824,12 @@ export function PhysicsScene3D({
       plasmaTexture.dispose();
       renderer.domElement.remove();
     };
-  }, [variant, height, visible]);
+  }, [variant, height, visible, retryToken]);
 
   return (
     <div ref={host} className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-[#030711]" style={{ height }} aria-label="Интерактивная трёхмерная физическая симуляция">
       {!visible && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-xs text-slate-300/70">3D-сцена загрузится при прокрутке к ней</div>}
+      {webglUnavailable && <div className="absolute inset-0 z-20 grid place-items-center bg-[#030711]/95 p-6 text-center" role="alert"><div className="max-w-sm"><p className="text-sm font-semibold text-white">3D-графика недоступна</p><p className="mt-2 text-xs leading-relaxed text-slate-300">Браузер не смог создать WebGL-контекст. Проверь аппаратное ускорение браузера и попробуй запустить сцену ещё раз.</p><button type="button" onClick={() => { setWebglUnavailable(false); setRetryToken((value) => value + 1); }} className="mt-4 rounded-md border border-cyan-200/30 px-4 py-2 text-xs text-cyan-100 transition-colors hover:bg-cyan-200/10 focus-visible:outline-2 focus-visible:outline-cyan-200">Повторить запуск</button></div></div>}
       <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-2 rounded-full border border-cyan-200/15 bg-slate-950/60 px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-100/80 backdrop-blur">
         <span className="size-1.5 animate-pulse rounded-full bg-cyan-300" /> 3D · realtime
       </div>

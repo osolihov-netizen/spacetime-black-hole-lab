@@ -68,7 +68,7 @@ export function OrbitalMotionLab() {
         </div>
 
         <VisualizationPanel title="Движение вокруг общего центра масс" footer="Положение обоих тел вычисляется из решения уравнения Кеплера и закона сохранения импульса. Размеры звёзд и планет на экране увеличены и не соблюдают масштаб; расстояния и положения центров тел соответствуют выбранной двухтельной модели. Перетаскивайте сцену для обзора, колесо мыши — масштаб.">
-          <PhysicsScene3D variant="orbital-motion" eccentricity={params.eccentricity} progress={progress} orbitalMassRatio={massRatio} height={600} />
+          <PhysicsScene3D variant="orbital-motion" eccentricity={params.eccentricity} progress={progress} orbitalMassRatio={massRatio} height={600} running={running} />
           <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
             <div>Время: <span className="font-mono text-foreground">{formatDuration(time)}</span></div>
             <div>Обороты: <span className="font-mono text-foreground">{(time / period).toFixed(3)}</span></div>

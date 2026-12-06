@@ -156,7 +156,7 @@ export function InterferenceLab() {
           <RunControls running={running} onToggle={toggle} onReset={reset} />
         </div>
         <VisualizationPanel title={observePath ? "3D-установка двух щелей · путь измеряется" : "3D-установка двух щелей · интерференция"} footer="Ширина экрана — 0,12 м. Голубой фон — рассчитанное распределение вероятностей; янтарные точки — отдельные события. При измерении пути интерференционный член исключён. Изменение параметров очищает серию.">
-          <PhysicsScene3D variant="double-slit" observePath={observePath} height={390} />
+          <PhysicsScene3D variant="double-slit" observePath={observePath} height={390} running={running} />
           <div className="mt-4 rounded-lg border border-glass-border bg-background/40 p-2">
             <div className="mb-2 text-[10px] font-mono uppercase tracking-[0.16em] text-muted-foreground">Экран регистрации · рассчитанное распределение вероятностей</div>
             <canvas ref={canvasRef} className="h-36 w-full rounded-md" role="img" aria-label={`Интерференционная картина, зарегистрировано ${count} событий`} />
