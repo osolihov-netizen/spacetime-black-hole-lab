@@ -299,10 +299,11 @@ function Scene({ lab, progress, parameters }: { lab: Lab; progress: number; para
       const shells=[1.5,1.15,.72].map((r,i)=>sphere(r,new THREE.MeshPhysicalMaterial({color:[0x9ddcff,0x557bb8,0x23375d][i],transparent:true,opacity:.2+i*.08,roughness:.25,side:THREE.DoubleSide})));
       moving.push((t,p)=>{const heat=pv("temperature",1)*(1-THREE.MathUtils.smoothstep(p,0,1))/Math.sqrt(pv("mass",1));(shells[0].material as THREE.MeshPhysicalMaterial).emissive.setRGB(.05+.35*heat,.08+.5*heat,.12+.7*heat);});
     } else if (id === "interior") {
-      sphere(1.55*Math.pow(pv("mass",1.4)/1.4,.12),new THREE.MeshPhysicalMaterial({color:0x4976b8,transparent:true,opacity:.22,side:THREE.DoubleSide}));
-      sphere(1.12*Math.pow(pv("density",1),.08),new THREE.MeshPhysicalMaterial({color:0x8ebce8,transparent:true,opacity:.32,side:THREE.DoubleSide}));
-      sphere(.68,new THREE.MeshPhysicalMaterial({color:0xe0a1a0,transparent:true,opacity:.75,roughness:.3}));
+      const crust=sphere(1.55,new THREE.MeshPhysicalMaterial({color:0x4976b8,transparent:true,opacity:.22,side:THREE.DoubleSide}));
+      const mantle=sphere(1.12,new THREE.MeshPhysicalMaterial({color:0x8ebce8,transparent:true,opacity:.32,side:THREE.DoubleSide}));
+      const core=sphere(.68,new THREE.MeshPhysicalMaterial({color:0xe0a1a0,transparent:true,opacity:.75,roughness:.3}));
       const cut=new THREE.Mesh(new THREE.CircleGeometry(1.58,64),new THREE.MeshBasicMaterial({color:0x02050b,side:THREE.DoubleSide}));cut.position.z=1.58;group.add(cut);
+      moving.push(()=>{const compactness=Math.pow(pv("mass",1.4)/1.4,.12),contrast=Math.pow(pv("density",1),.08);crust.scale.setScalar(compactness);mantle.scale.setScalar(compactness*contrast);core.scale.setScalar(compactness*contrast);});
     }
 
     // Fit the complete experiment, not the decorative background, into the viewport.
@@ -346,7 +347,14 @@ function Scene({ lab, progress, parameters }: { lab: Lab; progress: number; para
   return <div ref={host} className="relative overflow-hidden rounded-lg border border-white/10 bg-[#02050b]" style={{height:500}}><div className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-cyan-200/20 bg-slate-950/75 px-3 py-1.5 text-[10px] font-mono tracking-widest text-cyan-100">PHYSICAL MODEL · 3D</div><div className="pointer-events-none absolute bottom-3 right-3 z-10 rounded bg-slate-950/75 px-2 py-1 text-[10px] text-slate-300">Перетаскивайте · колесо — масштаб</div></div>;
 }
 
-const GROUPS: Group[] = ["Гравитация","Плазма и излучение","Галактики","Жизненный цикл звёзд","Нейтронные звёзды"];
+const SIMPLE_EXPERIMENTS: Record<string, { title: string; instruction: string; observation: string }> = {
+  reconnection:{title:"Простой опыт: энергия магнитного поля",instruction:"Сначала поставьте напряжённость поля на минимум, затем постепенно увеличивайте её. Сравните длину и скорость противоположных струй.",observation:"Более сильное магнитное поле содержит больший запас энергии; при пересоединении часть этой энергии переходит в движение и нагрев плазмы."},
+  kelvin:{title:"Простой опыт: два потока рядом",instruction:"Увеличивайте разность скоростей двух слоёв. Затем измените контраст плотностей и посмотрите, как меняется форма границы.",observation:"Сдвиг скорости усиливает закручивание границы. Плотности двух сред влияют на симметрию и развитие вихрей."},
+  rayleigh:{title:"Простой опыт: тяжёлая среда над лёгкой",instruction:"Увеличьте ускорение границы, затем измените контраст плотностей. Следите за ростом пальцев плотного вещества.",observation:"Чем сильнее ускорение и контраст плотностей, тем быстрее растут характерные пальцеобразные структуры."},
+  mri:{title:"Простой опыт: сцепленные магнитным полем кольца",instruction:"Меняйте напряжённость магнитного поля и темп аккреции. Сравните вращение диска и движение вещества к центру.",observation:"Магнитное напряжение связывает соседние области диска и помогает переносить угловой момент наружу, позволяя веществу двигаться внутрь."},
+  shock:{title:"Простой опыт: ударная волна в газе",instruction:"Измените скорость фронта, затем плотность газа. Сравните радиус фронта и распределение вещества позади него.",observation:"Быстрый фронт проходит большее расстояние за то же время; плотность среды меняет степень сжатия за фронтом."}
+};
+\nconst GROUPS: Group[] = ["Гравитация","Плазма и излучение","Галактики","Жизненный цикл звёзд","Нейтронные звёзды"];
 
 export function ExtendedLabsPage() {
   const [group,setGroup]=useState<Group>(GROUPS[0]);
@@ -372,7 +380,7 @@ export function ExtendedLabsPage() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">Изменяйте физические условия — модель пересчитывает движение.</span><button type="button" onClick={()=>setParameters(current=>({...current,...Object.fromEntries((PARAMS[lab.id]??[]).map(p=>[lab.id+":"+p.key,p.value]))}))} className="rounded-md border border-glass-border px-3 py-2 text-xs text-muted-foreground hover:bg-accent">Сбросить параметры</button></div>
         </Panel>
         <Panel title="Физические параметры"><div className="grid gap-5 sm:grid-cols-2">{(PARAMS[lab.id]??[]).map(p=><SliderField key={p.key} id={lab.id+"-"+p.key} label={p.label} value={parameters[lab.id+":"+p.key]??p.value} min={p.min} max={p.max} step={p.step} displayValue={(parameters[lab.id+":"+p.key]??p.value).toFixed(p.step<1?1:0)+" "+p.unit} hint={p.hint} onChange={v=>setParameters(current=>({...current,[lab.id+":"+p.key]:v}))}/>)}</div><p className="mt-4 text-xs leading-relaxed text-muted-foreground">Параметры относятся только к выбранному явлению. Значения меняют соответствующие скорости, масштабы и динамику модели; это качественная физическая модель, не высокоточный численный решатель.</p></Panel>
-        <ExperimentGuide title="Физический механизм" reference="Сначала посмотрите на движение в сцене. Ниже — простое объяснение того, что именно происходит." observe={lab.summary} mechanism={lab.mechanism} limits="Визуальная 3D-модель предназначена для изучения качественной геометрии и динамики. Она не заменяет численное моделирование с реальными начальными условиями."/>
+        {SIMPLE_EXPERIMENTS[lab.id] && <Panel title={SIMPLE_EXPERIMENTS[lab.id].title}><p className="text-sm leading-relaxed text-muted-foreground">{SIMPLE_EXPERIMENTS[lab.id].instruction}</p><p className="mt-2 text-sm leading-relaxed text-foreground">{SIMPLE_EXPERIMENTS[lab.id].observation}</p></Panel>}\n        <ExperimentGuide title="Физический механизм" reference="Сначала посмотрите на движение в сцене. Ниже — простое объяснение того, что именно происходит." observe={lab.summary} mechanism={lab.mechanism} limits="Визуальная 3D-модель предназначена для изучения качественной геометрии и динамики. Она не заменяет численное моделирование с реальными начальными условиями."/>
         <Panel title="Формула и физический смысл"><div className="font-mono text-lg text-primary">{lab.formula}</div><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lab.mechanism}</p></Panel>
       </div>
     </div>
