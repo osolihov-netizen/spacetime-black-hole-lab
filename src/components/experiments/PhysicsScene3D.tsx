@@ -476,7 +476,6 @@ export function PhysicsScene3D({
     } else if (variant === "kilonova") {
       // Binary neutron-star inspiral: orbiting compact stars, outgoing GW fronts,
       // tidal matter and post-merger ejecta. This is a visual model, not an NR solver.
-      const p0 = THREE.MathUtils.clamp(settings.current.progress, 0, 1);
       const starGeometry = new THREE.SphereGeometry(0.54, isLowMemory ? 48 : 96, isLowMemory ? 32 : 64);
       const starMaterial = (bright: number, dark: number) => new THREE.ShaderMaterial({
         uniforms: { uTime: { value: 0 }, uBright: { value: new THREE.Color(bright) }, uDark: { value: new THREE.Color(dark) } },
@@ -555,18 +554,22 @@ export function PhysicsScene3D({
       const ejectaCount = isLowMemory ? 420 : 1800;
       const ejectaPositions = new Float32Array(ejectaCount * 3);
       const ejectaDirections = new Float32Array(ejectaCount * 3);
+      const ejectaAngles = new Float32Array(ejectaCount);
+      const ejectaVertical = new Float32Array(ejectaCount);
+      const ejectaPolar = new Uint8Array(ejectaCount);
       const ejectaSpeeds = new Float32Array(ejectaCount);
       const ejectaPhases = new Float32Array(ejectaCount);
       for (let i = 0; i < ejectaCount; i++) {
         const polar = i >= Math.floor(ejectaCount * 0.86);
         const angle = Math.random() * Math.PI * 2;
-        const asym = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
-        const y = polar ? (Math.random() < 0.5 ? -1 : 1) * (0.78 + Math.random() * 0.2) : (Math.random() - 0.5) * (0.12 + asym * 0.48);
+        const y = polar ? (Math.random() < 0.5 ? -1 : 1) * (0.78 + Math.random() * 0.2) : (Math.random() - 0.5) * 0.12;
+        ejectaAngles[i] = angle;
+        ejectaVertical[i] = y;
+        ejectaPolar[i] = polar ? 1 : 0;
         const planar = Math.sqrt(Math.max(0, 1 - y * y));
-        const bias = 1 + asym * Math.cos(angle - 0.7);
-        ejectaDirections[i * 3] = Math.cos(angle) * planar * bias;
+        ejectaDirections[i * 3] = Math.cos(angle) * planar;
         ejectaDirections[i * 3 + 1] = y;
-        ejectaDirections[i * 3 + 2] = Math.sin(angle) * planar * bias;
+        ejectaDirections[i * 3 + 2] = Math.sin(angle) * planar;
         ejectaSpeeds[i] = polar ? 3.6 + Math.random() * 3.2 : 1.0 + Math.random() * 2.8;
         ejectaPhases[i] = Math.random() * Math.PI * 2;
       }
@@ -650,7 +653,15 @@ export function PhysicsScene3D({
         const ejectaAge = Math.max(0, p - 0.73);
         const ejectaStrength = THREE.MathUtils.smoothstep(p, 0.71, 0.9);
         ejectaMaterial.opacity = ejectaStrength * 0.92;
+        const asymmetry = THREE.MathUtils.clamp(settings.current.eccentricity, 0, 0.8);
         for (let i = 0; i < ejectaCount; i++) {
+          const angle0 = ejectaAngles[i];
+          const y0 = ejectaPolar[i] ? ejectaVertical[i] : ejectaVertical[i] * (1 + asymmetry * 3.8);
+          const planar0 = Math.sqrt(Math.max(0, 1 - y0 * y0));
+          const directionalBias = ejectaPolar[i] ? 1 : 1 + asymmetry * Math.cos(angle0 - 0.7);
+          ejectaDirections[i * 3] = Math.cos(angle0) * planar0 * directionalBias;
+          ejectaDirections[i * 3 + 1] = y0;
+          ejectaDirections[i * 3 + 2] = Math.sin(angle0) * planar0 * directionalBias;
           const age = ejectaAge * ejectaSpeeds[i] * 4.2;
           const flutter = 0.94 + 0.06 * Math.sin(t * 2.2 + ejectaPhases[i]);
           ejectaPositions[i * 3] = ejectaDirections[i * 3] * age * flutter;
