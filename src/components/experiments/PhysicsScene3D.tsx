@@ -1203,7 +1203,7 @@ export function PhysicsScene3D({
           b.scale.setScalar(isNeutron ? 1 : 1 + Math.max(0, Math.cos(t * 1.3)) * 0.025);
           if (isNeutron) {
             const elapsed = Math.max(0, t - 0.12);
-            const waveSpeed = 2.75;
+            const waveSpeed = 0.55;
             const orbitalRate = 0.72 + approach * 2.6;
             let lineIndex = 0;
             for (let axis = 0; axis < 2; axis++) {
@@ -1353,9 +1353,17 @@ export function PhysicsScene3D({
         gridLines.forEach((line) => {
           const attr = line.geometry.attributes.position as THREE.BufferAttribute;
           for (let j = 0; j < attr.count; j++) {
-            const x = attr.getX(j), z = attr.getZ(j), r = Math.sqrt((x - ax) ** 2 + (z - az) ** 2) + Math.sqrt((x - bx) ** 2 + (z - bz) ** 2);
-            const envelope = Math.exp(-r * r / 24);
-            attr.setY(j, -1.12 * envelope * (0.55 + 0.45 * Math.cos(r * 1.5 - t * 2.5)) * (1 + inspiral) * settings.current.intensity);
+            const x = attr.getX(j), z = attr.getZ(j), r = Math.hypot(x, z);
+            const retarded = t - r / 0.42;
+            const causal = THREE.MathUtils.smoothstep(retarded, 0, 0.16);
+            const sourceWindow = 1 - THREE.MathUtils.smoothstep(retarded, 38, 42);
+            const theta = Math.atan2(z, x);
+            const retardedPhase = retarded * (0.5 + inspiral * 2.8);
+            const quadrupole = Math.cos(2 * (theta - retardedPhase));
+            const carrier = Math.sin(2 * retardedPhase);
+            const decay = 1 / Math.sqrt(1 + r * 0.12);
+            const strain = 0.12 * causal * sourceWindow * quadrupole * carrier * decay * settings.current.intensity;
+            attr.setY(j, strain);
           }
           attr.needsUpdate = true;
         });
@@ -1402,10 +1410,10 @@ export function PhysicsScene3D({
           for (let j = 0; j < attr.count; j++) {
             const x = attr.getX(j), z = attr.getZ(j), r = Math.sqrt(x * x + z * z);
             const theta = Math.atan2(z, x);
-            const waveSpeed = 2.8;
+            const waveSpeed = 0.42;
             const retardedTime = t - r / waveSpeed;
             const causalFront = THREE.MathUtils.smoothstep(retardedTime, 0, 0.14);
-            const sourceWindow = 1 - THREE.MathUtils.smoothstep(retardedTime, 8.5, 10.5);
+            const sourceWindow = 1 - THREE.MathUtils.smoothstep(retardedTime, 38, 42);
             const retardedOrbitalPhase = retardedTime * (0.45 + p * 2.2) * settings.current.intensity;
             const quadrupole = Math.cos(2 * (theta - retardedOrbitalPhase));
             const carrier = Math.sin(2 * retardedOrbitalPhase);
